@@ -1,156 +1,227 @@
 <script lang="ts">
+  // 1단계 검증용 최소 화면: 반투명 카드, 드래그 영역, 입력창, 고정 방식 전환.
   import { invoke } from "@tauri-apps/api/core";
+  import { listen } from "@tauri-apps/api/event";
+  import { onMount } from "svelte";
+  import { ko } from "$lib/strings";
 
-  let name = $state("");
-  let greetMsg = $state("");
+  type PinMethod = "owner" | "parent" | "bottom";
+  type PinStatus = {
+    requested: PinMethod | null;
+    active: PinMethod | null;
+    layout: string | null;
+    failures: string[];
+    input_mode: boolean;
+  };
 
-  async function greet(event: Event) {
+  let text = $state("");
+  let items = $state<string[]>([]);
+  let status = $state<PinStatus | null>(null);
+  let inputEl: HTMLInputElement | undefined = $state();
+
+  onMount(() => {
+    invoke<PinStatus | null>("desktop_status").then((s) => (status = s));
+    const unlisten = listen<PinStatus>("desktop-status", (e) => (status = e.payload));
+    return () => {
+      unlisten.then((f) => f());
+    };
+  });
+
+  async function setMethod(method: PinMethod | null) {
+    status = await invoke<PinStatus | null>("desktop_set_method", { method });
+  }
+
+  // 위젯 창은 평소 WS_EX_NOACTIVATE라 키보드 포커스를 못 받는다.
+  // 입력창을 누를 때만 해제하고, 포커스가 빠지면 다시 건다.
+  async function beginInput() {
+    await invoke("desktop_input_mode", { active: true });
+    inputEl?.focus();
+    status = await invoke<PinStatus | null>("desktop_status");
+  }
+
+  async function endInput() {
+    await invoke("desktop_input_mode", { active: false });
+    status = await invoke<PinStatus | null>("desktop_status");
+  }
+
+  function submit(event: Event) {
     event.preventDefault();
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    greetMsg = await invoke("greet", { name });
+    const t = text.trim();
+    if (!t) return;
+    items = [...items, t];
+    text = "";
   }
 </script>
 
-<main class="container">
-  <h1>Welcome to Tauri + Svelte</h1>
+<main class="card">
+  <header class="drag" data-tauri-drag-region title={ko.dragHint}>
+    <span data-tauri-drag-region>{ko.appName}</span>
+    <span class="grip" data-tauri-drag-region>⠿</span>
+  </header>
 
-  <div class="row">
-    <a href="https://vite.dev" target="_blank">
-      <img src="/vite.svg" class="logo vite" alt="Vite Logo" />
-    </a>
-    <a href="https://tauri.app" target="_blank">
-      <img src="/tauri.svg" class="logo tauri" alt="Tauri Logo" />
-    </a>
-    <a href="https://svelte.dev" target="_blank">
-      <img src="/svelte.svg" class="logo svelte-kit" alt="SvelteKit Logo" />
-    </a>
-  </div>
-  <p>Click on the Tauri, Vite, and SvelteKit logos to learn more.</p>
-
-  <form class="row" onsubmit={greet}>
-    <input id="greet-input" placeholder="Enter a name..." bind:value={name} />
-    <button type="submit">Greet</button>
+  <form onsubmit={submit}>
+    <input
+      bind:this={inputEl}
+      bind:value={text}
+      placeholder={ko.inputPlaceholder}
+      onpointerdown={beginInput}
+      onblur={endInput}
+    />
   </form>
-  <p>{greetMsg}</p>
+
+  <ul class="items">
+    {#each items as item, i (i)}
+      <li>{item}</li>
+    {:else}
+      <li class="muted">{ko.emptyList}</li>
+    {/each}
+  </ul>
+
+  <section class="pin">
+    <h2>{ko.pinTitle}</h2>
+    <div class="buttons">
+      <button class:on={status?.requested === null} onclick={() => setMethod(null)}>{ko.pinAuto}</button>
+      {#each ["owner", "parent", "bottom"] as const as m (m)}
+        <button class:on={status?.requested === m} onclick={() => setMethod(m)}>{ko.pinMethods[m]}</button>
+      {/each}
+    </div>
+    <dl>
+      <dt>{ko.pinActive}</dt>
+      <dd>{status?.active ? ko.pinMethods[status.active] : ko.pinNone}</dd>
+      <dt>{ko.pinLayout}</dt>
+      <dd>{status?.layout ? (ko.pinLayoutNames[status.layout] ?? status.layout) : ko.pinNoDesktop}</dd>
+      <dt>{ko.inputMode}</dt>
+      <dd>{status?.input_mode ? ko.on : ko.off}</dd>
+      {#if status?.failures.length}
+        <dt>{ko.pinFailures}</dt>
+        <dd>{status.failures.join(" / ")}</dd>
+      {/if}
+    </dl>
+  </section>
 </main>
 
 <style>
-.logo.vite:hover {
-  filter: drop-shadow(0 0 2em #747bff);
-}
-
-.logo.svelte-kit:hover {
-  filter: drop-shadow(0 0 2em #ff3e00);
-}
-
-:root {
-  font-family: Inter, Avenir, Helvetica, Arial, sans-serif;
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 400;
-
-  color: #0f0f0f;
-  background-color: #f6f6f6;
-
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-text-size-adjust: 100%;
-}
-
-.container {
-  margin: 0;
-  padding-top: 10vh;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  text-align: center;
-}
-
-.logo {
-  height: 6em;
-  padding: 1.5em;
-  will-change: filter;
-  transition: 0.75s;
-}
-
-.logo.tauri:hover {
-  filter: drop-shadow(0 0 2em #24c8db);
-}
-
-.row {
-  display: flex;
-  justify-content: center;
-}
-
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
-}
-
-a:hover {
-  color: #535bf2;
-}
-
-h1 {
-  text-align: center;
-}
-
-input,
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  color: #0f0f0f;
-  background-color: #ffffff;
-  transition: border-color 0.25s;
-  box-shadow: 0 2px 2px rgba(0, 0, 0, 0.2);
-}
-
-button {
-  cursor: pointer;
-}
-
-button:hover {
-  border-color: #396cd8;
-}
-button:active {
-  border-color: #396cd8;
-  background-color: #e8e8e8;
-}
-
-input,
-button {
-  outline: none;
-}
-
-#greet-input {
-  margin-right: 5px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color: #f6f6f6;
-    background-color: #2f2f2f;
+  :global(html),
+  :global(body) {
+    margin: 0;
+    height: 100%;
+    background: transparent;
+    overflow: hidden;
   }
 
-  a:hover {
-    color: #24c8db;
+  :global(body) {
+    font-family: "Segoe UI", "Malgun Gothic", sans-serif;
+    font-size: 14px;
+    color: #f4f7f4;
+    user-select: none;
   }
 
-  input,
+  .card {
+    box-sizing: border-box;
+    height: calc(100% - 16px);
+    margin: 8px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    border-radius: 16px;
+    background: rgba(20, 40, 30, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+  }
+
+  .drag {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 4px;
+    font-weight: 600;
+    cursor: grab;
+  }
+
+  .grip {
+    opacity: 0.6;
+  }
+
+  input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.12);
+    color: inherit;
+    font: inherit;
+    outline: none;
+    user-select: text;
+  }
+
+  input:focus {
+    border-color: rgba(255, 255, 255, 0.6);
+  }
+
+  .items {
+    flex: 1;
+    margin: 0;
+    padding: 0 4px;
+    list-style: none;
+    overflow-y: auto;
+  }
+
+  .items li {
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .muted {
+    opacity: 0.6;
+  }
+
+  .pin {
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.15);
+    font-size: 12px;
+  }
+
+  .pin h2 {
+    margin: 0 0 6px;
+    font-size: 12px;
+    font-weight: 600;
+    opacity: 0.8;
+  }
+
+  .buttons {
+    display: flex;
+    gap: 4px;
+  }
+
   button {
-    color: #ffffff;
-    background-color: #0f0f0f98;
+    flex: 1;
+    padding: 4px 0;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.08);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
   }
-  button:active {
-    background-color: #0f0f0f69;
-  }
-}
 
+  button.on {
+    background: rgba(255, 255, 255, 0.3);
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 8px;
+    margin: 8px 0 0;
+  }
+
+  dt {
+    opacity: 0.7;
+  }
+
+  dd {
+    margin: 0;
+    word-break: break-all;
+  }
 </style>

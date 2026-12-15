@@ -14,8 +14,13 @@
       {
         "label": "main",
         "title": "TaskDock",
-        "width": 800,
-        "height": 600
+        "width": 360,
+        "height": 700,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "skipTaskbar": true,
+        "resizable": false
       }
     ],
     "security": {
