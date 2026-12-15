@@ -22,7 +22,8 @@
 
 ### 0. 준비
 - Tauri v2 + SvelteKit(adapter-static) + TS 템플릿으로 생성. 앱 이름 `TaskDock`, identifier `com.taskdock.widget` (**가칭**, 공개 배포 전에 확정. DECISIONS 참고).
-- 남은 일: 사용자 PC에 Rust + MSVC 빌드 도구 설치 → 첫 빌드 확인. 구글 클라우드 설정은 `docs/SETUP_GOOGLE.md`.
+- 2026-12-15: Rust 1.100.1(stable-msvc) + VS Build Tools 2022 설치, `cargo build` 성공(첫 빌드 약 7분). 경로의 한글·`[]` 문제 없음.
+- 남은 일: 사용자가 Google Cloud 설정 후 `.env` 작성 (`docs/SETUP.md` 2번). 2단계 시작 전에 필요.
 
 ### 1. 바탕화면 고정 검증 — 출발점
 설치된 캘린더 위젯(프로세스 `CalendarView`, WPF)을 조사한 결과 (2026-12-15):
