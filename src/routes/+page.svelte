@@ -53,8 +53,9 @@
     try {
       await fn();
     } catch (e) {
-      // 다른 로그인 시도로 대체되어 취소된 경우 등은 상태 표시가 대신한다.
-      if ((e as GoogleError)?.code !== "cancelled") authNote = errorText(e);
+      // 취소·로그아웃됨은 상태 줄(auth.error)이 이미 보여 주므로 따로 적지 않는다.
+      const code = (e as GoogleError)?.code;
+      if (code !== "cancelled" && code !== "signed_out") authNote = errorText(e);
     } finally {
       authBusy = false;
     }
