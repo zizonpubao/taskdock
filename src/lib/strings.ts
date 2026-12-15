@@ -23,4 +23,32 @@ export const ko = {
   inputMode: "입력 모드",
   on: "켜짐",
   off: "꺼짐",
+
+  // 2단계: 계정 연결 (검증용)
+  authTitle: "계정 연결 (검증용)",
+  authStates: {
+    signed_out: "로그인 안 됨",
+    signing_in: "브라우저에서 로그인을 마쳐 주세요…",
+    signed_in: "로그인됨",
+  },
+  authLogin: "로그인",
+  authCancel: "취소",
+  authLogout: "로그아웃",
+  authVerify: "연결 확인",
+  authVerifyOk: (n: number) => `할 일 목록 ${n}개를 읽었습니다.`,
+  authDebugExpire: "토큰 만료(개발)",
+  authDebugCorrupt: "토큰 깨기(개발)",
+  authDebugDone: "조작함. 이제 '연결 확인'을 누르세요.",
+  authNotConfigured: ".env에 OAuth 클라이언트가 없어 로그인할 수 없습니다 (docs/SETUP.md 2번).",
+  authErrors: {
+    not_configured: "OAuth 클라이언트가 설정되지 않았습니다.",
+    signed_out: "로그인이 만료되었거나 권한이 취소되어 로그아웃했습니다. 다시 로그인해 주세요.",
+    cancelled: "로그인을 취소했습니다.",
+    timeout: "로그인 대기 시간이 지났습니다. 다시 시도해 주세요.",
+    scope_denied: "할 일(Tasks) 권한에 체크해야 쓸 수 있습니다. 다시 로그인해 주세요.",
+    network: "네트워크에 연결할 수 없습니다.",
+    store: "Windows 자격 증명 관리자를 쓸 수 없습니다.",
+    api: "서버가 오류를 돌려주었습니다.",
+    other: "알 수 없는 오류가 났습니다.",
+  } as Record<string, string>,
 } as const;

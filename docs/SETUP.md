@@ -49,6 +49,9 @@ https://console.cloud.google.com 에서 진행합니다. 메뉴 이름은 콘솔
    ```
 
    `.env`는 git에 올라가지 않아요. 채팅에 secret 값을 붙여 넣을 필요는 없고, 파일에만 저장하면 됩니다.
+   값은 **빌드할 때** 실행 파일에 들어갑니다(`src-tauri/build.rs`). `.env`를 고친 뒤에는 `npm run tauri dev`를 다시 실행하세요.
+   git worktree(`.claude/worktrees/...`)에서 빌드해도 원래 프로젝트 폴더의 `.env`를 찾아 씁니다.
+   환경 변수 `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`이 있으면 그 값이 우선합니다.
 
 ## 3. 확인
 

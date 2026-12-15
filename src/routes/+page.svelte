@@ -14,17 +14,67 @@
     input_mode: boolean;
   };
 
+  // 2단계 검증용: 계정 연결 상태. 토큰은 받지 않는다(Rust 쪽에만 있음).
+  type AuthState = "signed_out" | "signing_in" | "signed_in";
+  type GoogleError = { code: string; detail: string | null };
+  type AuthStatus = { state: AuthState; configured: boolean; error: GoogleError | null };
+
   let text = $state("");
   let items = $state<string[]>([]);
   let status = $state<PinStatus | null>(null);
   let inputEl: HTMLInputElement | undefined = $state();
+  let auth = $state<AuthStatus | null>(null);
+  let authNote = $state("");
+  let authBusy = $state(false);
+  const dev = import.meta.env.DEV;
 
   onMount(() => {
     invoke<PinStatus | null>("desktop_status").then((s) => (status = s));
+    invoke<AuthStatus>("auth_status").then((s) => (auth = s));
     const unlisten = listen<PinStatus>("desktop-status", (e) => (status = e.payload));
+    const unlistenAuth = listen<AuthStatus>("auth-status", (e) => (auth = e.payload));
     return () => {
       unlisten.then((f) => f());
+      unlistenAuth.then((f) => f());
     };
+  });
+
+  function errorText(e: unknown): string {
+    const err = e as GoogleError | null;
+    if (!err?.code) return String(e);
+    const base = ko.authErrors[err.code] ?? ko.authErrors.other;
+    return err.detail ? `${base} (${err.detail})` : base;
+  }
+
+  // 상태는 auth-status 이벤트로도 갱신된다. 명령 결과는 오류 문구 표시에만 쓴다.
+  async function authCall(fn: () => Promise<void>) {
+    authNote = "";
+    authBusy = true;
+    try {
+      await fn();
+    } catch (e) {
+      // 취소·로그아웃됨은 상태 줄(auth.error)이 이미 보여 주므로 따로 적지 않는다.
+      const code = (e as GoogleError)?.code;
+      if (code !== "cancelled" && code !== "signed_out") authNote = errorText(e);
+    } finally {
+      authBusy = false;
+    }
+  }
+
+  const login = () => authCall(async () => {
+    auth = await invoke<AuthStatus>("auth_login");
+  });
+  const cancelLogin = () => invoke("auth_cancel");
+  const logout = () => authCall(async () => {
+    auth = await invoke<AuthStatus>("auth_logout");
+  });
+  const verify = () => authCall(async () => {
+    const r = await invoke<{ task_lists: number }>("auth_verify");
+    authNote = ko.authVerifyOk(r.task_lists);
+  });
+  const tamper = (mode: "expire" | "corrupt") => authCall(async () => {
+    await invoke("auth_debug_tamper", { mode });
+    authNote = ko.authDebugDone;
   });
 
   async function setMethod(method: PinMethod | null) {
@@ -97,6 +147,39 @@
         <dd>{status.failures.join(" / ")}</dd>
       {/if}
     </dl>
+  </section>
+
+  <section class="pin">
+    <h2>{ko.authTitle}</h2>
+    {#if auth && !auth.configured}
+      <p class="note">{ko.authNotConfigured}</p>
+    {:else}
+      <p class="note">
+        {auth ? ko.authStates[auth.state] : "…"}
+        {#if auth?.error && auth.state !== "signing_in"}
+          <br /><span class="warn">{errorText(auth.error)}</span>
+        {/if}
+      </p>
+      <div class="buttons">
+        {#if auth?.state === "signed_in"}
+          <button disabled={authBusy} onclick={verify}>{ko.authVerify}</button>
+          <button disabled={authBusy} onclick={logout}>{ko.authLogout}</button>
+        {:else if auth?.state === "signing_in"}
+          <button onclick={cancelLogin}>{ko.authCancel}</button>
+        {:else}
+          <button disabled={authBusy} onclick={login}>{ko.authLogin}</button>
+        {/if}
+      </div>
+      {#if dev && auth?.state === "signed_in"}
+        <div class="buttons dev">
+          <button disabled={authBusy} onclick={() => tamper("expire")}>{ko.authDebugExpire}</button>
+          <button disabled={authBusy} onclick={() => tamper("corrupt")}>{ko.authDebugCorrupt}</button>
+        </div>
+      {/if}
+      {#if authNote}
+        <p class="note">{authNote}</p>
+      {/if}
+    {/if}
   </section>
 </main>
 
@@ -207,6 +290,24 @@
 
   button.on {
     background: rgba(255, 255, 255, 0.3);
+  }
+
+  button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .buttons.dev {
+    margin-top: 4px;
+  }
+
+  .note {
+    margin: 0 0 6px;
+    word-break: keep-all;
+  }
+
+  .warn {
+    color: #ffd27a;
   }
 
   dl {

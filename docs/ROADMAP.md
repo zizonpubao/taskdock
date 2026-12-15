@@ -5,9 +5,9 @@
 
 | 단계 | 상태 | 내용 | 끝났다고 보는 기준 |
 |---|---|---|---|
-| 0. 준비 | 🔄 | 프로젝트 뼈대, 문서, git, 개발 환경, 구글 클라우드 설정 | `npm run tauri dev`로 창이 뜨고 `.env`가 준비됨 |
+| 0. 준비 | ✅ | 프로젝트 뼈대, 문서, git, 개발 환경, 구글 클라우드 설정 | `npm run tauri dev`로 창이 뜨고 `.env`가 준비됨 |
 | 1. 바탕화면 고정 검증 | ✅ | 투명·테두리 없는 창 + 바탕화면 고정 방식 비교 | 이 PC에서 Win+D 후에도 남아 있고, 입력창에 한글 입력이 됨 |
-| 2. 인증 | ⬜ | 루프백 + PKCE 로그인, keyring 저장, 자동 갱신 | 로그인 후 재시작해도 로그인 상태 유지 |
+| 2. 인증 | ✅ | 루프백 + PKCE 로그인, keyring 저장, 자동 갱신 | 로그인 후 재시작해도 로그인 상태 유지 |
 | 3. Tasks API | ⬜ | Rust로 목록·할 일 조회, 추가, 완료/취소, 401이면 갱신 후 재시도 | 개발용 명령으로 실제 데이터 주고받기 |
 | 4. UI | ⬜ | 캘린더 위젯과 어울리는 화면, 목록 선택, 추가·체크, 즉시 반영 + 실패 시 되돌리기 | 매일 쓸 만함 |
 | 5. 동기화 | ⬜ | 주기 동기화(`updatedMin`), 수동 새로고침, 절전 해제·네트워크 재연결 시 새로고침 | 폰에서 바꾼 내용이 몇 분 안에 반영 |
@@ -23,7 +23,10 @@
 ### 0. 준비
 - Tauri v2 + SvelteKit(adapter-static) + TS 템플릿으로 생성. 앱 이름 `TaskDock`, identifier `com.taskdock.widget` (**가칭**, 공개 배포 전에 확정. DECISIONS 참고).
 - 2026-12-15: Rust 1.100.1(stable-msvc) + VS Build Tools 2022 설치, `cargo build` 성공(첫 빌드 약 7분). 경로의 한글·`[]` 문제 없음.
-- 남은 일: 사용자가 Google Cloud 설정 후 `.env` 작성 (`docs/SETUP.md` 2번). 2단계 시작 전에 필요.
+- 2026-12-15 (2단계 세션): Google Cloud 설정과 원래 프로젝트 폴더의 `.env` 작성 완료 → 0단계 끝.
+  - 동의 화면 "데이터 액세스"에 Tasks 범위 등록은 콘솔 오류("범위 데이터를 업데이트하는 중에 오류 발생")로 **못 함**. 로그인에는 필요 없고, OAuth 심사(8단계) 전에 다시 등록해야 함.
+  - 게시 상태(테스트/프로덕션)는 사용자 콘솔 상태를 따름. **테스트 상태면 refresh token이 7일 뒤 만료**되어 자동 로그아웃됨(정상 동작). 8단계 전에 프로덕션 전환 확인.
+  - PowerShell 5.1에서 현재 폴더 이름에 `[]`가 있으면 `Copy-Item -LiteralPath a -Destination b`의 상대 경로 b가 깨짐. 절대 경로를 쓰거나 다른 셸로.
 
 ### 1. 바탕화면 고정 검증
 
@@ -63,3 +66,38 @@
 - 창 위치는 아직 저장하지 않음 (6단계). 실행할 때마다 기본 위치에 뜸.
 - 검증용 화면(방식 전환 버튼·상태 표시)은 4단계 UI에서 걷어내거나 개발용 메뉴로 옮김. 고정 상태는 `desktop-status` 이벤트와 `desktop_status` 명령으로 받을 수 있음.
 - 로그는 아직 `eprintln!`(개발 콘솔)만. 로그 파일은 이후 단계에서.
+
+### 2. 인증
+
+#### 구현 (2026-12-15)
+- 코드: `src-tauri/src/google/` — 공통 `config`(클라이언트·엔드포인트·scope) · `auth`(로그인·갱신·로그아웃) · `loopback`(리디렉션 수신) · `store`(자격 증명 관리자) · `http`(`Api`: 토큰 부착 + 401이면 갱신 후 1회 재시도) · `error`(`GoogleError`, 프런트엔 `{code, detail}`만), API별 `tasks`(지금은 목록 개수만, 3단계에서 채움).
+- 로그인: `127.0.0.1:<OS가 고른 포트>/` 루프백 + PKCE(S256) + `state` 확인, `access_type=offline&prompt=consent`. 시스템 브라우저는 `tauri-plugin-opener`로 Rust에서 연다. 5분 안에 안 끝나면 시간 초과, `auth_cancel`로 취소 가능.
+- 동의 화면에서 Tasks 권한 체크를 해제하면 받은 토큰을 바로 revoke하고 `scope_denied`.
+- 저장: 자격 증명 관리자 일반 자격 증명 `com.taskdock.widget/google`(persistence Local)에 `{refresh_token, scope}` JSON. access token은 메모리만. 로그에는 토큰을 쓰지 않음(`[auth] ...` 이벤트·오류 코드만).
+- 갱신: 만료 60초 전부터 쓰기 전에 갱신, 동시에 여러 번 나가지 않게 tokio Mutex로 직렬화. `invalid_grant`면 저장 항목 삭제 + 로그아웃 + `auth-status` 이벤트(`error.code = "signed_out"`). 네트워크 오류는 로그인 유지.
+- 시작 시: 자격 증명이 있으면 바로 "로그인됨"으로 표시하고, 백그라운드에서 한 번 갱신해 유효한지 확인(취소됐으면 로그아웃으로 바뀜).
+- 로그아웃: 로컬 항목 삭제 후 구글 revoke는 백그라운드(실패해도 로컬은 로그아웃).
+- OAuth 클라이언트 값: `src-tauri/build.rs`가 환경 변수 또는 `.env`(저장소 루트에서 위로, 본 프로젝트 폴더까지 — worktree 대응)를 읽어 컴파일 시 포함. 없으면 경고만 내고 로그인 꺼진 채 빌드.
+- 프런트에 노출된 것: 명령 `auth_status`·`auth_login`·`auth_cancel`·`auth_logout`·`auth_verify`(목록 개수), 개발 빌드만 `auth_debug_tamper(mode: "expire"|"corrupt")`. 이벤트 `auth-status` = `{state: signed_out|signing_in|signed_in, configured, error}`. 토큰은 넘기지 않음.
+- 문구: 프런트 `src/lib/strings.ts`(auth*), Rust `src-tauri/src/strings.rs`(브라우저 로그인 완료 페이지).
+- 크레이트: `reqwest` 0.13(native-tls), `keyring-core` + `windows-native-keyring-store`, `sha2`, `base64`, `getrandom`, `tokio`(net·time·sync).
+
+#### 시험 결과 (Windows 11 build 26300, 사용자와 직접 확인)
+| 항목 | 결과 |
+|---|---|
+| 로그인(브라우저 → "확인되지 않은 앱" → 고급 → 이동 → 동의) 후 "로그인됨", 연결 확인으로 목록 개수 읽힘 | ✅ |
+| 앱 종료 후 재시작 → 로그인 버튼 없이 "로그인됨", 시작 시 갱신 성공 | ✅ (완료 기준) |
+| "토큰 만료" 후 연결 확인 → 미리 갱신 | ✅ |
+| "토큰 깨기" 후 연결 확인 → 401 → 갱신 → 재시도 성공 | ✅ |
+| 구글 계정에서 TaskDock 연결 삭제 → 다음 갱신이 `invalid_grant` → 자동 로그아웃 + 안내 문구 | ✅ |
+| 로그아웃 → 자격 증명 관리자 항목 삭제(`cmdkey /list` 확인) | ✅ |
+| 단위 테스트: PKCE(RFC 7636 예시값), 리디렉션 파싱(state 불일치·favicon 무시, access_denied) | ✅ `cargo test --lib` |
+
+#### 남은 한계 / 다음 단계에 넘길 것
+- 계정 이메일을 표시하지 않음(Tasks 권한만 요청하므로 알 수 없음). 필요하면 `openid email` 추가 검토 (DECISIONS 참고).
+- 로그인 대기 중 사용자가 브라우저 탭을 닫으면 5분 시간 초과 또는 "취소" 버튼으로만 끝남.
+- 시간 초과·브라우저 열기 실패·`scope_denied` 경로는 코드만 있고 직접 시험하지 않음.
+- 오프라인 상태에서 시작 → 로그인 유지되는지(네트워크 오류 시 로그아웃 안 함)는 코드상 처리만 하고 직접 시험하지 않음 → 5단계(네트워크 재연결) 때 함께 확인.
+- 3단계: `google::http::Api`의 `get`/`send`를 쓰면 토큰 부착·401 재시도가 자동. `tasks.rs`에 조회·추가·완료를 채우면 됨. `auth_verify`·개발용 버튼은 4단계 UI에서 걷어내거나 개발 메뉴로.
+- 로그는 아직 `eprintln!`(개발 콘솔)뿐. 로그 파일로 옮길 때도 토큰·secret이 섞이지 않게 유지.
+- identifier(`com.taskdock.widget`, 가칭)를 바꾸면 자격 증명 항목 이름도 바뀌어 한 번 다시 로그인해야 함.

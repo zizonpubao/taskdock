@@ -15,3 +15,13 @@
 - 2026-12-15 · 위젯 창은 평소 `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`, 입력창을 누를 때만 NOACTIVATE를 빼고 포커스가 빠지면 되돌림 · 클릭해도 다른 창 위로 튀어나오지 않으면서 한글 IME 입력이 됨.
 - 2026-12-15 · 탐색기 재시작 대응은 `TaskbarCreated` 메시지와 1초 주기 바탕화면 창 비교를 함께 씀 · 재시작 직후엔 바탕화면 창이 늦게 생길 수 있고, 24H2 이전에는 Win+D 때 DefView가 다른 창으로 옮겨 가므로 메시지만으로는 부족.
 - 2026-12-15 · 개발 중 고정 방식은 환경 변수 `TASKDOCK_PIN`(owner/parent/bottom)으로 고를 수 있음 · 다른 PC·Windows 버전에서 비교 시험하기 위해. 사용자 설정으로 노출할지는 7단계 이후 판단.
+- 2026-12-15 · OAuth는 루프백(`http://127.0.0.1:<임의 포트>/`) + PKCE(S256), `access_type=offline` + `prompt=consent` · 설치형 앱의 표준 방식. consent를 매번 받아야 재로그인 때도 refresh token이 다시 온다.
+- 2026-12-15 · 권한은 Tasks(`auth/tasks`)만 요청. 계정 이메일 표시는 하지 않음 · `openid email`을 더하면 동의 항목이 늘어남. 계정 표시가 필요해지면 그때 추가를 검토(심사 범위에는 영향 적음).
+- 2026-12-15 · refresh token은 자격 증명 관리자 일반 자격 증명 `com.taskdock.widget/google`(persistence Local)에 `{refresh_token, scope}` JSON으로 저장. access token은 메모리에만 · 평문 파일 금지 원칙. scope를 함께 두어 나중에 캘린더 권한 추가 시 재동의 필요 여부를 판단.
+- 2026-12-15 · `keyring` 대신 `keyring-core` + `windows-native-keyring-store` 크레이트 사용 · keyring 4.x는 앱이 저장소를 직접 고르는 경우 keyring-core를 쓰라고 안내함. Windows 저장소만 링크.
+- 2026-12-15 · 토큰 갱신 실패 처리: `invalid_grant`(권한 취소·만료)일 때만 저장된 토큰을 지우고 로그아웃. 네트워크 오류는 로그인 유지 · 오프라인에서 켰다고 로그아웃되면 안 됨.
+- 2026-12-15 · 동의 화면에서 Tasks 권한 체크를 해제하면 받은 토큰을 바로 취소(revoke)하고 로그인 실패(`scope_denied`)로 처리 · 세분화된 동의(granular consent) 대응.
+- 2026-12-15 · HTTP는 `reqwest` + native-tls(Windows schannel) · 기본 rustls(aws-lc-rs)는 빌드 도구가 더 필요하고, schannel은 Windows 인증서 저장소·회사 프록시 인증서를 그대로 씀.
+- 2026-12-15 · OAuth 클라이언트 값은 `src-tauri/build.rs`가 환경 변수 또는 `.env`(저장소 루트 → 위로 본 프로젝트 폴더까지)에서 읽어 `TASKDOCK_GOOGLE_CLIENT_*`로 컴파일 시 포함. 값이 없으면 로그인만 꺼진 채로 빌드됨 · 다른 사람이 클론해도 빌드는 되게. worktree에서도 원래 폴더의 `.env`를 씀.
+- 2026-12-15 · Google 연동 Rust 구조: `src-tauri/src/google/`{`config`,`auth`,`loopback`,`store`,`http`,`error`} 공통 + API별 `tasks`(나중에 `calendar`). API 모듈은 `http::Api`(토큰 자동 부착, 401이면 토큰 버리고 갱신 후 1회 재시도)만 씀 · 캘린더 확장 대비.
+- 2026-12-15 · Rust 쪽 사용자 문구(브라우저 로그인 완료 페이지 등)는 `src-tauri/src/strings.rs`에 모음 · 프런트 `src/lib/strings.ts`와 함께 다국어화 대상.
