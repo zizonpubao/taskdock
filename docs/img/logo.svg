@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="TaskDock">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3f8f63"/>
+      <stop offset="1" stop-color="#22603f"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <rect x="26" y="24" width="76" height="70" rx="14" fill="#ffffff" fill-opacity="0.92"/>
+  <rect x="36" y="38" width="12" height="12" rx="4" fill="#3f8f63"/>
+  <path d="M39 44.5l2.4 2.4 4.4-5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="54" y="41" width="38" height="6" rx="3" fill="#2a4a3a" fill-opacity="0.35"/>
+  <rect x="36" y="60" width="12" height="12" rx="4" fill="none" stroke="#3f8f63" stroke-width="2.4"/>
+  <rect x="54" y="63" width="30" height="6" rx="3" fill="#2a4a3a" fill-opacity="0.6"/>
+  <rect x="30" y="102" width="68" height="8" rx="4" fill="#ffffff" fill-opacity="0.55"/>
+</svg>

@@ -1,9 +1,223 @@
-# TaskDock
+<div align="center">
 
-Google Tasks 할 일을 Windows 바탕화면에 붙여 두는 위젯. (개발 중, 가칭)
+<img src="docs/img/logo.svg" width="120" alt="TaskDock 로고: 초록 바탕 위 체크 항목 두 줄이 있는 반투명 카드">
 
-- 처음 설정: [docs/SETUP.md](docs/SETUP.md)
-- 진행 상황: [docs/ROADMAP.md](docs/ROADMAP.md)
-- 결정 사항: [docs/DECISIONS.md](docs/DECISIONS.md)
+# 📌 TaskDock
 
-Tauri v2 + SvelteKit + TypeScript.
+### 할 일 목록을 Windows 바탕화면에 붙여 두는 위젯 · for Google Tasks
+
+폰에서 적은 Google Tasks 할 일이 **PC 바탕화면 위에 그대로** 보입니다.
+`Win + D`로 창을 다 내려도 위젯은 바탕화면에 남고, 체크·추가는 그 자리에서 합니다.
+
+![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?logo=tauri&logoColor=white)
+![Rust](https://img.shields.io/badge/Rust-edition%202024-000000?logo=rust&logoColor=white)
+![Svelte](https://img.shields.io/badge/Svelte-5-FF3E00?logo=svelte&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)
+![Windows](https://img.shields.io/badge/Windows-10%20%C2%B7%2011-0078D4)
+![Status](https://img.shields.io/badge/Status-개발%20중-F2A93B)
+![Built with Claude Code](https://img.shields.io/badge/Built%20with-Claude%20Code-D97757)
+
+</div>
+
+> 🚧 **개발 중입니다.** 바탕화면 고정과 로그인까지 끝났고, 할 일 조회·추가(3단계)를 만들고 있습니다.
+> 아직 설치 파일은 없습니다. 진행 상황은 아래 [로드맵](#-로드맵)에 있습니다.
+
+> ℹ️ TaskDock은 Google과 관계없는 개인 프로젝트이며, Google Tasks API를 사용합니다.
+
+---
+
+## 📖 소개
+
+할 일은 폰의 Google Tasks에 적는데, 정작 PC 앞에서는 브라우저 탭을 열어야 보입니다.
+TaskDock은 그 목록을 **바탕화면 레이어**에 붙여 둡니다. 다른 창 위로 튀어나오지 않고, 바탕화면을 보면 늘 거기 있습니다.
+
+- **설치형 데스크톱 앱**입니다. 브라우저가 아니라 Windows에서 실행 파일(`.exe`)로 돕니다
+- 로그인·API 호출·토큰은 **Rust 쪽에서만** 다룹니다. 화면(웹뷰)에는 토큰이 넘어가지 않습니다
+- 토큰은 **Windows 자격 증명 관리자**에만 저장합니다. 평문 파일·로그에 남기지 않습니다
+- 서버 없음. PC와 Google 사이에서만 통신합니다
+- 이미 쓰고 있는 캘린더 위젯 **오른쪽에 나란히** 두는 게 기본 사용 형태입니다 (나중에 자동 도킹 옵션)
+
+## 🧭 유스케이스
+
+```mermaid
+flowchart LR
+    U(["🙋 사용자<br/>(PC)"])
+    P(["📱 폰의 Google Tasks"])
+    G(["☁️ Google Tasks API"])
+
+    subgraph TaskDock["TaskDock (바탕화면 위젯)"]
+        direction TB
+        UC1(["로그인 · 로그아웃"])
+        UC2(["목록 고르기"])
+        UC3(["할 일 보기"])
+        UC4(["할 일 추가 (마감일 선택)"])
+        UC5(["완료 체크 · 취소"])
+        UC6(["새로고침 · 자동 동기화"])
+    end
+
+    U --> UC1
+    U --> UC2
+    U --> UC3
+    U --> UC4
+    U --> UC5
+    UC1 --> G
+    UC3 --> G
+    UC4 --> G
+    UC5 --> G
+    UC6 --> G
+    P -.-|같은 계정| G
+```
+
+## ✨ 주요 기능
+
+| # | 기능 | 상태 | 요약 |
+|---|---|---|---|
+| 1 | 바탕화면 고정 | ✅ | 투명·테두리 없는 창을 바탕화면 레이어에 고정. `Win + D`, 탐색기 재시작 후에도 유지 |
+| 2 | 한글 입력 | ✅ | 평소엔 클릭해도 앞으로 안 튀어나오고, 입력창을 누를 때만 포커스를 받아 한글 IME 입력 |
+| 3 | 로그인 | ✅ | 시스템 브라우저로 로그인(루프백 + PKCE), 재시작해도 로그인 유지, 토큰 자동 갱신 |
+| 4 | 할 일 조회 · 추가 · 완료 | 🔄 | 목록 선택, 추가(마감일은 날짜만), 체크 · 체크 취소 |
+| 5 | 위젯 화면 | ⬜ | 캘린더 위젯과 어울리는 반투명 카드, 완료 항목은 접어서 표시, 즉시 반영 + 실패 시 되돌리기 |
+| 6 | 동기화 | ⬜ | 주기 동기화, 수동 새로고침, 절전 해제 · 네트워크 재연결 시 새로고침 |
+| 7 | 창 · 트레이 | ⬜ | 위치 기억(멀티 모니터 · DPI), 트레이 메뉴, Windows 시작 시 자동 실행 |
+| 8 | 캘린더 도킹 | ⬜ | 캘린더 위젯 창 오른쪽에 자동으로 붙고 따라 움직임 (켜고 끄기) |
+
+> 📷 화면 캡처는 4단계(UI)를 마친 뒤 추가합니다.
+
+### 📌 바탕화면에 붙는 방식
+
+설치된 다른 바탕화면 위젯을 분석해서, 창을 바탕화면의 **자식**으로 넣는 대신 바탕화면 아이콘 목록 창(`SysListView32`)을
+**owner**로 지정하는 방식을 골랐습니다. 이 PC(Windows 11 24H2 이후)에서 세 방식을 직접 비교한 결과입니다.
+
+| 확인 항목 | ① owner (채택) | ② 바탕화면 자식 | ③ 맨 아래 z-order |
+|---|---|---|---|
+| `Win + D` 후 남음 | ✅ | ✅ | ❌ |
+| 한글 IME 입력 | ✅ | ✅ | — |
+| 탐색기 재시작 | ✅ 자동 재연결 | ❌ 창이 함께 파괴됨 | — |
+
+①이 실패하는 환경에서는 ② → ③ 순서로 대체합니다. 탐색기가 다시 뜨면 `TaskbarCreated` 메시지와 1초 주기 감시로 새 바탕화면 창에 다시 붙습니다.
+
+### 🔐 로그인 한 번의 시퀀스
+
+```mermaid
+sequenceDiagram
+    actor U as 사용자
+    participant W as 위젯 화면 (Svelte)
+    participant R as Rust (google::auth)
+    participant B as 시스템 브라우저
+    participant G as Google OAuth
+    participant K as 자격 증명 관리자
+
+    U->>W: 로그인 클릭
+    W->>R: invoke("auth_login")
+    R->>R: PKCE verifier · state 생성, 127.0.0.1 임의 포트에서 대기
+    R->>B: 동의 화면 열기
+    B->>G: 로그인 · Tasks 권한 동의
+    G-->>R: 127.0.0.1로 리디렉션 (code, state)
+    R->>G: code + verifier로 토큰 교환
+    G-->>R: access token · refresh token
+    R->>K: refresh token 저장 (access token은 메모리만)
+    R-->>W: auth-status 이벤트 { state: signed_in }
+    W-->>U: "로그인됨"
+```
+
+## 🛠 기술 스택
+
+| 구분 | 기술 | 비고 |
+|---|---|---|
+| 앱 셸 | Tauri v2 | WebView2 기반, 실행 파일이 작고 상시 실행에 가벼움 |
+| 화면 | SvelteKit (정적 SPA) · Svelte 5 · TypeScript | UI 문구는 `src/lib/strings.ts` 한곳에 모음 (다국어 대비) |
+| 네이티브 | Rust · `windows` 크레이트 (Win32) | 바탕화면 고정, 창 스타일 서브클래스, 탐색기 재시작 감지 |
+| 인증 | OAuth 2.0 루프백 + PKCE (S256) | `reqwest` · `sha2` · `tokio` |
+| 토큰 저장 | Windows 자격 증명 관리자 | `keyring-core` + `windows-native-keyring-store` |
+| 데이터 | Google Tasks API v1 | 401이면 토큰 갱신 후 1회 재시도 |
+| 배포 (예정) | NSIS 설치 파일 · Tauri 자동 업데이트 · 코드 서명 | |
+| 개발 도구 | Claude Code | 단계별 세션 · 브랜치 · PR로 진행 |
+
+## 🏗 아키텍처
+
+**Google API와 토큰은 Rust 안에만** 있습니다. 화면은 명령을 부르고 결과(상태 · 목록)만 받습니다.
+
+```mermaid
+flowchart TD
+    UI["src/ 위젯 화면<br/>(SvelteKit · Svelte 5)"] -->|"invoke(명령)"| CMD["src-tauri/src/lib.rs<br/>명령 등록"]
+    CMD --> DESK["desktop/<br/>바탕화면 고정 · 입력 모드"]
+    CMD --> GOO["google/<br/>공통: config · auth · loopback · http · store"]
+    GOO --> TASKS["google/tasks.rs<br/>Tasks API"]
+    GOO -.->|"나중에"| CAL["google/calendar.rs"]
+    DESK -->|"Win32"| SHELL[("Windows 바탕화면<br/>Progman · WorkerW · SysListView32")]
+    GOO -->|"refresh token"| KEY[("자격 증명 관리자")]
+    TASKS -->|"HTTPS"| API[("Google Tasks API")]
+    CMD -->|"auth-status · desktop-status 이벤트"| UI
+```
+
+## 📁 프로젝트 구조
+
+```
+taskdock/
+├── src/                      # 위젯 화면 (SvelteKit, 정적 SPA)
+│   ├── lib/strings.ts        # UI 문구 모음
+│   └── routes/+page.svelte   # 위젯 화면 (지금은 검증용)
+├── src-tauri/
+│   ├── src/
+│   │   ├── desktop/          # 바탕화면 고정 (owner · parent · bottom), 탐색기 재시작 감시
+│   │   ├── google/           # OAuth · 토큰 갱신 · 자격 증명 저장 · Tasks API
+│   │   ├── strings.rs        # Rust 쪽 문구 (로그인 완료 페이지)
+│   │   └── lib.rs            # 앱 시작 · 명령 등록
+│   ├── build.rs              # .env의 OAuth 클라이언트 값을 빌드 때 포함
+│   └── tauri.conf.json
+├── docs/
+│   ├── SETUP.md              # 개발 환경 · Google Cloud 설정
+│   ├── ROADMAP.md            # 단계별 진행 상황과 메모
+│   └── DECISIONS.md          # 결정 사항과 이유
+└── .env.example              # GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET
+```
+
+## 🚀 로컬 실행
+
+Windows 10/11 기준입니다. 처음이면 [docs/SETUP.md](docs/SETUP.md)를 따라 Rust · MSVC 빌드 도구를 설치하고,
+Google Cloud에서 OAuth 클라이언트(데스크톱 앱)를 만들어 `.env`에 넣습니다.
+
+```powershell
+npm install
+npm run tauri dev
+```
+
+첫 실행은 Rust 의존성 컴파일 때문에 몇 분 걸립니다. `.env`가 없어도 빌드는 되고, 로그인 기능만 꺼집니다.
+
+```powershell
+npm run check                                          # Svelte · TS 타입 검사
+cargo clippy --manifest-path src-tauri/Cargo.toml      # Rust 린트
+cargo test --manifest-path src-tauri/Cargo.toml --lib  # 단위 테스트
+npm run tauri build                                    # 설치 파일 (NSIS)
+```
+
+> 💡 개발 중에는 환경 변수 `TASKDOCK_PIN=owner|parent|bottom`으로 바탕화면 고정 방식을 골라 비교할 수 있습니다.
+
+## 🗺 로드맵
+
+단계마다 별도 세션 · 브랜치(`phase-<번호>-<이름>`)에서 작업하고 PR로 합칩니다. 자세한 메모는 [docs/ROADMAP.md](docs/ROADMAP.md)에 있습니다.
+
+| 단계 | 내용 | 상태 |
+|---|---|---|
+| 0. 준비 | 프로젝트 뼈대, 문서, 개발 환경, Google Cloud 설정 | ✅ |
+| 1. 바탕화면 고정 | 투명 창 + 고정 방식 비교, `Win + D` · 한글 입력 · 탐색기 재시작 | ✅ |
+| 2. 인증 | 루프백 + PKCE 로그인, 자격 증명 관리자 저장, 자동 갱신 | ✅ |
+| 3. Tasks API | 목록 · 할 일 조회, 추가, 완료/취소 | 🔄 |
+| 4. UI | 캘린더 위젯과 어울리는 화면, 즉시 반영 + 실패 시 되돌리기 | ⬜ |
+| 5. 동기화 | 주기 동기화, 절전 해제 · 재연결 시 새로고침 | ⬜ |
+| 6. 창 · 트레이 | 위치 기억, 트레이, 자동 실행, 중복 실행 방지 | ⬜ |
+| 6b. 캘린더 도킹 | 캘린더 위젯 오른쪽에 자동으로 붙기 (옵션) | ⬜ |
+| 7. 직접 써 보기 | 1~2주 사용, 불편 사항 정리 | ⬜ |
+| 8. 배포 준비 | 설치 파일, 자동 업데이트, 코드 서명, Win10 테스트, OAuth 심사 | ⬜ |
+
+배포는 단계적으로 합니다: 본인 사용 → 지인(100명 이하, 심사 전) → 일반 공개(Google OAuth 심사 후).
+
+## 👤 Author
+
+**zizonpubao** · Built with [Claude Code](https://claude.com/claude-code)
+
+문의 · 버그 제보: [GitHub Issues](https://github.com/zizonpubao/taskdock/issues)
+
+## 📄 라이선스
+
+공개 배포 전에 정합니다. 그전까지는 열람용으로만 공개합니다.

@@ -9,6 +9,7 @@ Tauri v2 (Rust) + SvelteKit(Svelte 5, 정적 SPA) + TypeScript. 대상: Windows 
 2. 이전 단계의 결정 사항은 `docs/DECISIONS.md`에 있다. 거기 적힌 결정을 뒤집어야 하면 사용자에게 먼저 묻는다.
 3. 끝날 때: ROADMAP의 해당 단계 상태와 메모를 갱신하고, 새로 정한 것은 DECISIONS.md에 한 줄씩 추가한다.
    다음 세션이 이 문서들만 보고 이어갈 수 있어야 한다.
+   `README.md`의 "주요 기능"·"로드맵" 표 상태(✅🔄⬜)도 같이 맞춘다. UI가 생기면 화면 캡처를 `docs/img/`에 넣고 README에 붙인다.
 4. 맡은 단계 밖의 파일은 꼭 필요할 때만 건드린다.
 5. git: 단계마다 `phase-<번호>-<이름>` 브랜치(예: `phase-1-desktop-pin`)에서 작업하고, 끝나면 PR로 `main`에 합친다.
    저장소는 **공개**(github.com/zizonpubao/taskdock)이므로 커밋 전에 `.env`·토큰·개인 경로가 섞이지 않았는지 확인한다.
