@@ -1,5 +1,7 @@
 #[cfg(windows)]
 mod desktop;
+mod google;
+mod strings;
 
 use tauri::Manager;
 
@@ -8,6 +10,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
+            google::init(app.handle());
             #[cfg(windows)]
             if let Some(window) = app.get_webview_window("main")
                 && let Err(e) = desktop::init(app.handle(), &window)
@@ -25,6 +28,13 @@ pub fn run() {
             desktop::desktop_set_method,
             #[cfg(windows)]
             desktop::desktop_input_mode,
+            google::auth_status,
+            google::auth_login,
+            google::auth_cancel,
+            google::auth_logout,
+            google::auth_verify,
+            #[cfg(debug_assertions)]
+            google::auth_debug_tamper,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
