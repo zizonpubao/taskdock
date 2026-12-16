@@ -24,6 +24,8 @@ pub enum GoogleError {
     Store(String),
     /// Google이 돌려준 오류 (OAuth `error` 코드 또는 API 상태 코드와 메시지).
     Api { status: u16, message: String },
+    /// 요청 전에 걸러낸 잘못된 입력. 값은 어느 항목인지(예: `title`, `due`).
+    InvalidInput(String),
     Other(String),
 }
 
@@ -38,13 +40,16 @@ impl GoogleError {
             Self::Network(_) => "network",
             Self::Store(_) => "store",
             Self::Api { .. } => "api",
+            Self::InvalidInput(_) => "invalid_input",
             Self::Other(_) => "other",
         }
     }
 
     fn detail(&self) -> Option<String> {
         match self {
-            Self::Network(m) | Self::Store(m) | Self::Other(m) => Some(m.clone()),
+            Self::Network(m) | Self::Store(m) | Self::InvalidInput(m) | Self::Other(m) => {
+                Some(m.clone())
+            }
             Self::Api { status, message } => Some(format!("{status} {message}")),
             _ => None,
         }

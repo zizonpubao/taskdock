@@ -49,6 +49,28 @@ export const ko = {
     network: "네트워크에 연결할 수 없습니다.",
     store: "Windows 자격 증명 관리자를 쓸 수 없습니다.",
     api: "서버가 오류를 돌려주었습니다.",
+    invalid_input: "입력값이 올바르지 않습니다.",
     other: "알 수 없는 오류가 났습니다.",
+  } as Record<string, string>,
+
+  // 3단계: Tasks API (검증용)
+  tasksTitle: "할 일 API (검증용)",
+  tasksNeedLogin: "로그인하면 쓸 수 있습니다.",
+  tasksLoadLists: "목록 불러오기",
+  tasksRefresh: "새로고침",
+  tasksShowCompleted: "완료 항목 포함",
+  tasksEmpty: "할 일이 없습니다.",
+  tasksCount: (open: number, done: number) => `진행 ${open} · 완료 ${done}`,
+  tasksCompletedHeader: (n: number) => `완료됨 ${n}개`,
+  tasksNewTitle: "새 할 일 제목",
+  tasksNewNotes: "메모 (선택)",
+  tasksNewDue: "마감일 (선택)",
+  tasksAdd: "추가",
+  tasksAdded: (title: string) => `추가함: ${title}`,
+  tasksDue: (date: string) => `마감 ${date}`,
+  tasksHiddenMark: "숨김",
+  tasksInvalidFields: {
+    title: "제목을 입력해 주세요.",
+    due: "마감일 형식이 올바르지 않습니다.",
   } as Record<string, string>,
 } as const;

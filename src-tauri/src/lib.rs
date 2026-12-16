@@ -33,6 +33,10 @@ pub fn run() {
             google::auth_cancel,
             google::auth_logout,
             google::auth_verify,
+            google::tasks_lists,
+            google::tasks_list,
+            google::tasks_add,
+            google::tasks_set_completed,
             #[cfg(debug_assertions)]
             google::auth_debug_tamper,
         ])
