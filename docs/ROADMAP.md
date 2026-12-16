@@ -8,7 +8,7 @@
 | 0. 준비 | ✅ | 프로젝트 뼈대, 문서, git, 개발 환경, 구글 클라우드 설정 | `npm run tauri dev`로 창이 뜨고 `.env`가 준비됨 |
 | 1. 바탕화면 고정 검증 | ✅ | 투명·테두리 없는 창 + 바탕화면 고정 방식 비교 | 이 PC에서 Win+D 후에도 남아 있고, 입력창에 한글 입력이 됨 |
 | 2. 인증 | ✅ | 루프백 + PKCE 로그인, keyring 저장, 자동 갱신 | 로그인 후 재시작해도 로그인 상태 유지 |
-| 3. Tasks API | ⬜ | Rust로 목록·할 일 조회, 추가, 완료/취소, 401이면 갱신 후 재시도 | 개발용 명령으로 실제 데이터 주고받기 |
+| 3. Tasks API | ✅ | Rust로 목록·할 일 조회, 추가, 완료/취소, 401이면 갱신 후 재시도 | 개발용 명령으로 실제 데이터 주고받기 |
 | 4. UI | ⬜ | 캘린더 위젯과 어울리는 화면, 목록 선택, 추가·체크, 즉시 반영 + 실패 시 되돌리기 | 매일 쓸 만함 |
 | 5. 동기화 | ⬜ | 주기 동기화(`updatedMin`), 수동 새로고침, 절전 해제·네트워크 재연결 시 새로고침 | 폰에서 바꾼 내용이 몇 분 안에 반영 |
 | 6. 창·트레이 | ⬜ | 위치·크기 저장(멀티 모니터·DPI), 항상 위 전환, 트레이, 자동 실행, 중복 실행 방지 | 재부팅해도 같은 자리에 뜸 |
@@ -101,3 +101,35 @@
 - 3단계: `google::http::Api`의 `get`/`send`를 쓰면 토큰 부착·401 재시도가 자동. `tasks.rs`에 조회·추가·완료를 채우면 됨. `auth_verify`·개발용 버튼은 4단계 UI에서 걷어내거나 개발 메뉴로.
 - 로그는 아직 `eprintln!`(개발 콘솔)뿐. 로그 파일로 옮길 때도 토큰·secret이 섞이지 않게 유지.
 - identifier(`com.taskdock.widget`, 가칭)를 바꾸면 자격 증명 항목 이름도 바뀌어 한 번 다시 로그인해야 함.
+
+### 3. Tasks API
+
+#### 구현 (2026-12-15~16)
+- 코드: `src-tauri/src/google/tasks.rs`. 호출은 모두 `http::Api`(`get`/`send`)를 거침 → 토큰 부착·만료 전 갱신·401 재시도는 2단계 코드 그대로. `http.rs`는 손대지 않음(PATCH도 `send(Method::PATCH, …)`로 충분).
+- 함수: `list_task_lists`(목록 전부), `list_tasks(list_id, ListOptions)`(페이지 `nextPageToken`을 끝까지 넘김, 상한 100페이지), `insert_task(list_id, NewTask)`(목록 맨 위·최상위), `set_completed(list_id, task_id, bool)`.
+- `ListOptions { show_completed, show_hidden, show_deleted, updated_min }` — 4단계(완료 접어 보기)·5단계(`updatedMin` 동기화)용으로 열어 둠.
+- 프런트 타입: `TaskList {id, title, updated}`, `Task {id, title, notes, due, completed, completed_at, parent, position, updated, hidden, deleted}`(snake_case). `due`는 `"YYYY-MM-DD"`, 시각은 RFC3339(UTC) 그대로. 할 일은 상위(position 순) → 그 하위 순으로 정렬해서 보냄.
+- 명령(정식, 4단계에서도 그대로 씀): `tasks_lists`, `tasks_list(listId, showCompleted?, showHidden?, showDeleted?, updatedMin?)` — 생략 시 완료·숨김 포함/삭제 제외, `tasks_add(listId, title, notes?, due?)`, `tasks_set_completed(listId, taskId, completed)`. 모두 성공 시 바뀐 데이터를 돌려줌.
+- 오류: 빈 제목·잘못된 날짜는 요청 전에 `GoogleError::InvalidInput`(code `invalid_input`, detail `title`/`due`). 나머지는 2단계의 `{code, detail}` 그대로.
+- `auth_verify`(연결 확인)는 `list_task_lists`를 써서 개수만 셈(이전 `count_task_lists` 대체).
+- 검증 화면: 1·2단계 칸 아래에 "할 일 API (검증용)" 칸(목록 고르기·새로고침·완료 항목 포함·추가 폼·체크·완료됨 접기). 창 높이가 모자라 1단계 "바탕화면 고정" 칸은 접히는 `<details>`로 바꾸고 카드 전체를 스크롤되게 함. 입력창이 여러 개라 `endInput`은 다른 입력창(`input.text`)으로 옮겨 갈 때 입력 모드를 끄지 않음.
+- 문구: `src/lib/strings.ts`(tasks*, `invalid_input`). Rust 쪽 새 사용자 문구는 없음.
+- 단위 테스트(`cargo test --lib`, 이 단계 11개): 응답 JSON 파싱(빈 페이지·빈 메모·완료 아닌데 completed 있는 경우), 마감일 변환·날짜 검증(윤년 등), 추가 본문, 완료 취소 본문(`completed: null`), URL 인코딩·쿼리, 상위/하위 정렬.
+
+#### 시험 결과 (Windows 11 build 26300, 사용자와 직접 확인, 2026-12-16)
+| 항목 | 결과 |
+|---|---|
+| 재부팅 후 다시 로그인 → 목록 자동 조회, 드롭다운에 실제 목록, 진행/완료 개수·마감일 표시 | ✅ |
+| 위젯에서 할 일 추가(제목·메모·마감일) → 폰/웹 Google Tasks에 나타남 | ✅ |
+| 위젯에서 완료 체크 → 앱에서 완료로 사라짐, 체크 해제 → 다시 나타남 | ✅ |
+| 빈 제목으로 추가 시 안내 문구 | (직접 시험 안 함, 단위 테스트만) |
+| clippy `--all-targets` 경고 0, `cargo test --lib` 16개, `npm run check` 0 오류 | ✅ |
+
+#### 남은 한계 / 다음 단계에 넘길 것
+- 수정(제목·메모·마감일 바꾸기)·삭제·순서 바꾸기·하위 할 일 추가는 없음(MVP 이후). 삭제가 없어서 시험용 할 일은 앱에서 지워야 함.
+- 화면은 검증용. 체크는 서버 응답을 받은 뒤 반영되고 실패하면 체크박스만 되돌림 → 4단계에서 "즉시 반영 + 실패 시 되돌리기"로 제대로.
+- 4단계: 1·2·3단계 검증 칸(IME 시험 입력창, 고정 방식 버튼, 토큰 조작 버튼, 할 일 API 칸)은 걷어내거나 개발 메뉴로. 명령 4개와 `Task` 타입은 그대로 쓰면 됨. 완료 항목 접어 보기는 `showCompleted`+`showHidden`을 켜고 프런트에서 `completed`로 나누면 됨(검증 화면이 그렇게 함).
+- 5단계: `tasks_list`에 `updatedMin`(RFC3339)·`showDeleted: true`를 주면 바뀐 것과 삭제된 것(`deleted: true`)만 옴. 이때도 `showHidden`을 켜야 폰에서 완료한 항목이 빠지지 않음. 지금은 매번 목록 전체를 다시 받음.
+- 목록이 아주 길면(수천 개) 한 번에 다 받음. 실제로 문제 되면 5단계에서 증분 동기화로 해결.
+- 마감일은 날짜 문자열을 그대로 쓰므로 시간대 변환 문제는 없지만, 웹 앱에서 시간까지 넣은 마감(캘린더 연동 등)은 API가 날짜만 주므로 날짜만 보임.
+- 캘린더 위젯 옆 자동 도킹은 6b단계(6단계 다음) 몫. 지금은 위젯을 끌어서 옆에 두는 수동 배치뿐.

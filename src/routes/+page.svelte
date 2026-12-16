@@ -529,6 +529,18 @@
     display: flex;
     gap: 4px;
     align-items: center;
+    white-space: nowrap;
+  }
+
+  /* 위의 공통 input 규칙(width: 100%)이 체크박스까지 늘리지 않게. */
+  .check input[type="checkbox"] {
+    width: auto;
+    flex: none;
+    margin: 0;
+  }
+
+  .tasks .check span {
+    white-space: normal;
   }
 
   .add {
