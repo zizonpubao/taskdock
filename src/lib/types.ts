@@ -1,0 +1,32 @@
+// Rust 명령이 주고받는 모양 (src-tauri/src/google, src-tauri/src/desktop과 같게 유지).
+
+export type AuthState = "signed_out" | "signing_in" | "signed_in";
+export type GoogleError = { code: string; detail: string | null };
+export type AuthStatus = { state: AuthState; configured: boolean; error: GoogleError | null };
+
+export type TaskList = { id: string; title: string; updated: string | null };
+/** due는 "YYYY-MM-DD", 시각(completed_at·updated)은 RFC3339(UTC). */
+export type Task = {
+  id: string;
+  title: string;
+  notes: string | null;
+  due: string | null;
+  completed: boolean;
+  completed_at: string | null;
+  parent: string | null;
+  position: string;
+  updated: string | null;
+  hidden: boolean;
+  deleted: boolean;
+};
+
+export type NewTask = { title: string; notes: string | null; due: string | null };
+
+export type PinMethod = "owner" | "parent" | "bottom";
+export type PinStatus = {
+  requested: PinMethod | null;
+  active: PinMethod | null;
+  layout: string | null;
+  failures: string[];
+  input_mode: boolean;
+};

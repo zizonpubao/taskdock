@@ -1,0 +1,53 @@
+// Rust 명령 호출을 한곳에 모은다. 토큰은 Rust 밖으로 나오지 않는다.
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import type { AuthStatus, NewTask, PinMethod, PinStatus, Task, TaskList } from "./types";
+
+/** 개발 빌드 전용 스위치 (개발 도구 칸에서 켠다). 배포 빌드에서는 쓰이지 않는다. */
+export const devFlags = $state({ demo: false, failWrites: false });
+
+async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  if (import.meta.env.DEV) {
+    const { demoCall, isTauri } = await import("./demo");
+    const write = cmd === "tasks_add" || cmd === "tasks_set_completed";
+    if (write && devFlags.failWrites) {
+      await new Promise((r) => setTimeout(r, 900));
+      throw { code: "network", detail: "dev: forced failure" };
+    }
+    if (devFlags.demo || !isTauri) return demoCall<T>(cmd, args ?? {});
+  }
+  return invoke<T>(cmd, args);
+}
+
+export const auth = {
+  status: () => call<AuthStatus>("auth_status"),
+  login: () => call<AuthStatus>("auth_login"),
+  cancel: () => call<void>("auth_cancel"),
+  logout: () => call<AuthStatus>("auth_logout"),
+  verify: () => call<{ task_lists: number }>("auth_verify"),
+  tamper: (mode: "expire" | "corrupt") => call<void>("auth_debug_tamper", { mode }),
+};
+
+export const tasks = {
+  lists: () => call<TaskList[]>("tasks_lists"),
+  // 완료 항목은 숨김도 함께 받아야 빠지지 않는다 (폰/웹에서 완료한 항목은 숨김인 경우가 많다).
+  list: (listId: string) =>
+    call<Task[]>("tasks_list", { listId, showCompleted: true, showHidden: true }),
+  add: (listId: string, t: NewTask) => call<Task>("tasks_add", { listId, ...t }),
+  setCompleted: (listId: string, taskId: string, completed: boolean) =>
+    call<Task>("tasks_set_completed", { listId, taskId, completed }),
+};
+
+export const desktop = {
+  status: () => call<PinStatus | null>("desktop_status"),
+  setMethod: (method: PinMethod | null) =>
+    call<PinStatus | null>("desktop_set_method", { method }),
+  inputMode: (active: boolean) => call<void>("desktop_input_mode", { active }),
+};
+
+/** Rust 이벤트 구독. 돌려준 함수를 부르면 해제된다. */
+export function on<T>(event: "auth-status" | "desktop-status", fn: (payload: T) => void) {
+  if (import.meta.env.DEV && !("__TAURI_INTERNALS__" in window)) return () => {};
+  const un = listen<T>(event, (e) => fn(e.payload));
+  return () => void un.then((f) => f());
+}

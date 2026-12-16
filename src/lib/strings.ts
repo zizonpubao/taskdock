@@ -1,76 +1,109 @@
 // UI 문구는 모두 여기에 모은다 (나중에 다국어로 빼기 쉽게).
 export const ko = {
   appName: "TaskDock",
-  dragHint: "여기를 잡고 끌어서 옮기기",
-  inputPlaceholder: "한글 입력 시험 (Enter로 추가)",
-  emptyList: "입력한 내용이 여기에 쌓입니다.",
-  pinTitle: "바탕화면 고정 (검증용)",
-  pinAuto: "자동",
-  pinMethods: {
-    owner: "① owner",
-    parent: "② parent",
-    bottom: "③ 맨 아래",
-  },
-  pinActive: "사용 중",
-  pinNone: "고정 안 됨",
-  pinLayout: "바탕화면 구조",
-  pinLayoutNames: {
-    progman: "Progman (24H2 이후)",
-    workerw: "WorkerW (이전)",
-  } as Record<string, string>,
-  pinNoDesktop: "찾지 못함",
-  pinFailures: "실패",
-  inputMode: "입력 모드",
-  on: "켜짐",
-  off: "꺼짐",
+  dragHint: "끌어서 옮기기",
 
-  // 2단계: 계정 연결 (검증용)
-  authTitle: "계정 연결 (검증용)",
-  authStates: {
-    signed_out: "로그인 안 됨",
-    signing_in: "브라우저에서 로그인을 마쳐 주세요…",
-    signed_in: "로그인됨",
+  // 로그인 화면
+  auth: {
+    welcome: "할 일을 바탕화면에 띄워 둡니다.",
+    welcomeSub: "폰에서 쓰는 Google Tasks 목록을 그대로 보여 줍니다.",
+    login: "로그인",
+    waiting: "브라우저에서 로그인을 마쳐 주세요.",
+    waitingSub: "끝나면 이 화면이 자동으로 바뀝니다.",
+    cancel: "로그인 취소",
+    logout: "로그아웃",
+    logoutConfirm: "한 번 더 누르면 로그아웃",
+    notConfigured: "로그인 설정이 빠진 빌드입니다.",
+    notConfiguredSub: ".env에 OAuth 클라이언트를 넣고 다시 빌드해 주세요 (docs/SETUP.md 2번).",
   },
-  authLogin: "로그인",
-  authCancel: "취소",
-  authLogout: "로그아웃",
-  authVerify: "연결 확인",
-  authVerifyOk: (n: number) => `할 일 목록 ${n}개를 읽었습니다.`,
-  authDebugExpire: "토큰 만료(개발)",
-  authDebugCorrupt: "토큰 깨기(개발)",
-  authDebugDone: "조작함. 이제 '연결 확인'을 누르세요.",
-  authNotConfigured: ".env에 OAuth 클라이언트가 없어 로그인할 수 없습니다 (docs/SETUP.md 2번).",
-  authErrors: {
-    not_configured: "OAuth 클라이언트가 설정되지 않았습니다.",
-    signed_out: "로그인이 만료되었거나 권한이 취소되어 로그아웃했습니다. 다시 로그인해 주세요.",
+
+  // 할 일
+  tasks: {
+    pickList: "목록 바꾸기",
+    refresh: "새로고침",
+    menu: "메뉴",
+    count: (open: number, due: number) =>
+      due ? `${open}개 남음 · 오늘까지 ${due}개` : `${open}개 남음`,
+    empty: "남은 할 일이 없습니다.",
+    noLists: "할 일 목록이 없습니다. 폰이나 웹에서 목록을 먼저 만들어 주세요.",
+    completed: (n: number) => `완료됨 ${n}`,
+    more: (n: number) => `${n}개 더 보기`,
+    untitled: "(제목 없음)",
+    check: (title: string) => `완료로 표시: ${title}`,
+    uncheck: (title: string) => `완료 취소: ${title}`,
+    due: (label: string) => `${label}까지`,
+    overdue: (label: string) => `${label} 마감`,
+    loadFailed: "할 일을 불러오지 못했습니다.",
+    retry: "다시 시도",
+  },
+
+  // 추가
+  add: {
+    title: "할 일 추가",
+    notes: "메모",
+    due: "마감일",
+    clearDue: "마감일 지우기",
+    submit: "추가",
+    cancel: "닫기",
+    failed: "추가하지 못함",
+    discard: "지우기",
+  },
+
+  // 알림
+  notice: {
+    completeFailed: (title: string) => `'${title}' 완료 표시를 저장하지 못해 되돌렸습니다.`,
+    uncompleteFailed: (title: string) => `'${title}' 완료 취소를 저장하지 못해 되돌렸습니다.`,
+    dismiss: "알림 닫기",
+  },
+
+  dates: {
+    today: "오늘",
+    tomorrow: "내일",
+    yesterday: "어제",
+    weekdays: ["일", "월", "화", "수", "목", "금", "토"],
+    day: (year: number | null, month: number, day: number, weekday: string) =>
+      `${year ? `${year}년 ` : ""}${month}월 ${day}일 (${weekday})`,
+  },
+
+  // Rust가 돌려주는 오류 코드별 문구
+  errors: {
+    not_configured: "로그인 설정이 빠진 빌드입니다.",
+    signed_out: "로그인이 만료되었거나 권한이 취소되었습니다. 다시 로그인해 주세요.",
     cancelled: "로그인을 취소했습니다.",
     timeout: "로그인 대기 시간이 지났습니다. 다시 시도해 주세요.",
     scope_denied: "할 일(Tasks) 권한에 체크해야 쓸 수 있습니다. 다시 로그인해 주세요.",
-    network: "네트워크에 연결할 수 없습니다.",
+    network: "인터넷 연결을 확인해 주세요.",
     store: "Windows 자격 증명 관리자를 쓸 수 없습니다.",
-    api: "서버가 오류를 돌려주었습니다.",
+    api: "서버가 요청을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
     invalid_input: "입력값이 올바르지 않습니다.",
     other: "알 수 없는 오류가 났습니다.",
   } as Record<string, string>,
-
-  // 3단계: Tasks API (검증용)
-  tasksTitle: "할 일 API (검증용)",
-  tasksNeedLogin: "로그인하면 쓸 수 있습니다.",
-  tasksLoadLists: "목록 불러오기",
-  tasksRefresh: "새로고침",
-  tasksShowCompleted: "완료 항목 포함",
-  tasksEmpty: "할 일이 없습니다.",
-  tasksCount: (open: number, done: number) => `진행 ${open} · 완료 ${done}`,
-  tasksCompletedHeader: (n: number) => `완료됨 ${n}개`,
-  tasksNewTitle: "새 할 일 제목",
-  tasksNewNotes: "메모 (선택)",
-  tasksNewDue: "마감일 (선택)",
-  tasksAdd: "추가",
-  tasksAdded: (title: string) => `추가함: ${title}`,
-  tasksDue: (date: string) => `마감 ${date}`,
-  tasksHiddenMark: "숨김",
-  tasksInvalidFields: {
+  invalidFields: {
     title: "제목을 입력해 주세요.",
     due: "마감일 형식이 올바르지 않습니다.",
   } as Record<string, string>,
+
+  // 개발 빌드에서만 보이는 칸
+  dev: {
+    title: "개발 도구",
+    close: "닫기",
+    demo: "예시 데이터로 보기",
+    failWrites: "추가·체크 일부러 실패시키기",
+    pin: "바탕화면 고정 방식",
+    pinAuto: "자동",
+    pinMethods: { owner: "① owner", parent: "② parent", bottom: "③ 맨 아래" },
+    pinActive: "사용 중",
+    pinNone: "고정 안 됨",
+    pinLayout: "구조",
+    pinFailures: "실패",
+    inputMode: "입력 모드",
+    on: "켜짐",
+    off: "꺼짐",
+    token: "토큰",
+    verify: "연결 확인",
+    verifyOk: (n: number) => `할 일 목록 ${n}개를 읽었습니다.`,
+    expire: "만료시키기",
+    corrupt: "깨뜨리기",
+    tampered: "조작함. '연결 확인'을 눌러 보세요.",
+  },
 } as const;
