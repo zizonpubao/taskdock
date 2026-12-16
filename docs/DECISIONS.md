@@ -32,3 +32,5 @@
 - 2026-12-15 · 요청 전에 거를 수 있는 입력 오류(빈 제목, 잘못된 날짜)는 `GoogleError::InvalidInput`(code `invalid_input`, detail은 항목 이름 `title`/`due`)으로 돌려줌 · 프런트가 항목별 문구를 고를 수 있게. 문구 자체는 `strings.ts`에.
 - 2026-12-15 · Tasks 명령 이름은 `tasks_lists`·`tasks_list`·`tasks_add`·`tasks_set_completed`(인자는 camelCase: `listId`, `taskId`, `showCompleted`…) · 3단계 검증용이지만 4단계 UI에서도 그대로 쓰는 정식 명령. 페이지 넘김(`nextPageToken`)은 Rust에서 끝까지 넘겨 한 번에 돌려줌(상한 100페이지).
 - 2026-12-16 · 4단계 화면 디자인은 **pixelcore**를 활용 · 사용자 요청. pixelcore가 정확히 무엇인지(라이브러리·디자인 시스템·도구 등)와 어디서 가져오는지는 3단계 세션에서 확인하지 못함 → 4단계 시작 때 사용자에게 먼저 확인.
+- 2026-12-16 · pixelcore는 github.com/xikhar/pixelcore(MIT, Claude용 픽셀 아트 스킬 + WebGL2 엔진)로 사용자가 확인. 위젯에는 **미리 그린 정지 PNG만** 넣고 엔진은 넣지 않음 · 사용자 선택. 하루 종일 떠 있는 위젯이라 GPU·배터리를 쓰지 않게. 글자는 일반 한글 글꼴.
+- 2026-12-16 · 배경은 여러 장 중에서 고를 수 있게 함 · 사용자 요청.
