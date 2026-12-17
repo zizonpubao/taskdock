@@ -84,6 +84,14 @@ export const ko = {
     saveAsNew: "새로 추가",
     cancel: "취소",
     remove: "삭제",
+    // 문서·채팅에서 배정된 할 일
+    assigned: { document: "문서에서 배정됨", space: "채팅에서 배정됨", other: "다른 곳에서 배정됨" },
+    removeAssigned: "그래도 삭제",
+    assignedWarning: {
+      document: "지우면 문서에 있는 할 일도 함께 지워져 다른 사람에게도 보이지 않습니다.",
+      space: "지우면 채팅에 있는 할 일도 함께 지워져 다른 사람에게도 보이지 않습니다.",
+      other: "지우면 배정한 곳의 할 일도 함께 지워져 다른 사람에게도 보이지 않습니다.",
+    },
     removeWith: (n: number) => `하위 ${n}개와 삭제`,
     changed: "그사이 다른 곳에서도 바뀌었습니다. 저장하면 여기 적은 내용으로 바뀝니다.",
     gone: "그사이 다른 곳에서 지워진 할 일입니다. 적은 내용은 새 할 일로 추가할 수 있습니다.",

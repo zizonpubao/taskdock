@@ -14,6 +14,7 @@
     today,
     titleLabel,
     expanded = true,
+    withNotes = true,
     onbegin,
     icon,
   }: {
@@ -24,6 +25,7 @@
     today: string;
     titleLabel: string;
     expanded?: boolean;
+    withNotes?: boolean;
     onbegin?: () => void;
     icon?: Snippet;
   } = $props();
@@ -61,15 +63,17 @@
 </div>
 
 {#if expanded}
-  <textarea
-    bind:value={notes}
-    rows="2"
-    placeholder={ko.add.notes}
-    aria-label={ko.add.notes}
-    spellcheck="false"
-    maxlength="8191"
-    onpointerdown={beginInput}
-  ></textarea>
+  {#if withNotes}
+    <textarea
+      bind:value={notes}
+      rows="2"
+      placeholder={ko.add.notes}
+      aria-label={ko.add.notes}
+      spellcheck="false"
+      maxlength="8191"
+      onpointerdown={beginInput}
+    ></textarea>
+  {/if}
   <div class="line" role="group" aria-label={ko.add.due}>
     {#each [today, tomorrow] as day (day)}
       <button

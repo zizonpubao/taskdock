@@ -52,6 +52,16 @@ pub struct Task {
     pub hidden: bool,
     /// 삭제된 항목 (`show_deleted`일 때만 옴). 5단계 동기화에서 지울 대상 판단에 씀.
     pub deleted: bool,
+    /// 다른 곳에서 배정된 할 일이면 그 종류. 지우면 배정한 쪽의 할 일까지 지워진다.
+    pub assigned: Option<Assigned>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Assigned {
+    Document,
+    Space,
+    Other,
 }
 
 /// 할 일 조회 옵션. 4단계(완료 항목 접어서 표시)·5단계(`updatedMin` 동기화)를 위해 열어 둔다.
@@ -101,6 +111,7 @@ struct RawTaskList {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct RawTask {
     id: String,
     #[serde(default)]
@@ -118,6 +129,14 @@ struct RawTask {
     hidden: bool,
     #[serde(default)]
     deleted: bool,
+    assignment_info: Option<RawAssignment>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawAssignment {
+    #[serde(default)]
+    surface_type: String,
 }
 
 impl From<RawTaskList> for TaskList {
@@ -145,6 +164,11 @@ impl From<RawTask> for Task {
             updated: r.updated,
             hidden: r.hidden,
             deleted: r.deleted,
+            assigned: r.assignment_info.map(|a| match a.surface_type.as_str() {
+                "DOCUMENT" => Assigned::Document,
+                "SPACE" => Assigned::Space,
+                _ => Assigned::Other,
+            }),
         }
     }
 }
@@ -266,6 +290,8 @@ fn tasks_url(list_id: &str, opts: &ListOptions, page_token: Option<&str>) -> Url
         q.append_pair("showCompleted", bool_str(opts.show_completed));
         q.append_pair("showHidden", bool_str(opts.show_hidden));
         q.append_pair("showDeleted", bool_str(opts.show_deleted));
+        // 기본값이 false라, 켜지 않으면 문서·채팅에서 배정된 할 일이 빠져 폰과 달라진다.
+        q.append_pair("showAssigned", "true");
         if let Some(m) = opts.updated_min.as_deref() {
             q.append_pair("updatedMin", m);
         }
@@ -439,7 +465,23 @@ mod tests {
             updated: None,
             hidden: false,
             deleted: false,
+            assigned: None,
         }
+    }
+
+    #[test]
+    fn reads_where_a_task_was_assigned_from() {
+        let assigned = |info: &str| {
+            let raw: RawTask =
+                serde_json::from_str(&format!(r#"{{"id":"x"{info}}}"#)).unwrap();
+            Task::from(raw).assigned
+        };
+        assert_eq!(assigned(""), None);
+        let doc = r#","assignmentInfo":{"linkToTask":"https://example.invalid","surfaceType":"DOCUMENT","driveResourceInfo":{"driveFileId":"f"}}"#;
+        assert_eq!(assigned(doc), Some(Assigned::Document));
+        assert_eq!(assigned(r#","assignmentInfo":{"surfaceType":"SPACE"}"#), Some(Assigned::Space));
+        assert_eq!(assigned(r#","assignmentInfo":{}"#), Some(Assigned::Other));
+        assert_eq!(serde_json::to_value(Assigned::Document).unwrap(), json!("document"));
     }
 
     #[test]
@@ -646,6 +688,7 @@ mod tests {
         assert_eq!(get("showCompleted"), Some("true"));
         assert_eq!(get("showHidden"), Some("true"));
         assert_eq!(get("showDeleted"), Some("false"));
+        assert_eq!(get("showAssigned"), Some("true"));
         assert_eq!(get("updatedMin"), Some("2026-12-01T00:00:00.000Z"));
         assert_eq!(get("pageToken"), Some("tok+1"));
 

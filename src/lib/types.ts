@@ -18,7 +18,10 @@ export type Task = {
   updated: string | null;
   hidden: boolean;
   deleted: boolean;
+  /** 다른 곳에서 배정된 할 일이면 그 종류. 지우면 배정한 쪽의 할 일까지 지워진다. */
+  assigned: Assigned | null;
 };
+export type Assigned = "document" | "space" | "other";
 
 export type NewTask = { title: string; notes: string | null; due: string | null };
 /** 고친 항목만. 빈 글이면 그 항목을 지운다(제목은 비울 수 없다). */
