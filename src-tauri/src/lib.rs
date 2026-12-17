@@ -88,6 +88,8 @@ pub fn run() {
             google::tasks_list,
             google::tasks_add,
             google::tasks_set_completed,
+            google::tasks_update,
+            google::tasks_delete,
             #[cfg(debug_assertions)]
             google::auth_debug_tamper,
         ])

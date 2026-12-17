@@ -76,10 +76,29 @@ export const ko = {
     discard: "지우기",
   },
 
+  // 수정·삭제
+  edit: {
+    open: (title: string) => `고치기: ${title}`,
+    title: "제목",
+    save: "저장",
+    saveAsNew: "새로 추가",
+    cancel: "취소",
+    remove: "삭제",
+    removeWith: (n: number) => `하위 ${n}개와 삭제`,
+    changed: "그사이 다른 곳에서도 바뀌었습니다. 저장하면 여기 적은 내용으로 바뀝니다.",
+    gone: "그사이 다른 곳에서 지워진 할 일입니다. 적은 내용은 새 할 일로 추가할 수 있습니다.",
+    failed: "수정하지 못함",
+    discard: "버리기",
+    removed: "지움",
+    removedWith: (n: number) => `하위 ${n}개도 함께 지움`,
+    undo: "되돌리기",
+  },
+
   // 알림
   notice: {
     completeFailed: (title: string) => `'${title}' 완료 표시를 저장하지 못해 되돌렸습니다.`,
     uncompleteFailed: (title: string) => `'${title}' 완료 취소를 저장하지 못해 되돌렸습니다.`,
+    removeFailed: (title: string) => `'${title}' 삭제를 저장하지 못해 되돌렸습니다.`,
     dismiss: "알림 닫기",
   },
 
@@ -101,6 +120,7 @@ export const ko = {
     scope_denied: "할 일(Tasks) 권한에 체크해야 쓸 수 있습니다. 다시 로그인해 주세요.",
     network: "인터넷 연결을 확인해 주세요.",
     store: "Windows 자격 증명 관리자를 쓸 수 없습니다.",
+    gone: "다른 곳에서 이미 지워진 할 일입니다.",
     interrupted: "저장됐는지 확인하기 전에 앱이 꺼졌습니다.",
     api: "서버가 요청을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
     invalid_input: "입력값이 올바르지 않습니다.",
@@ -116,8 +136,8 @@ export const ko = {
     title: "개발 도구",
     close: "닫기",
     demo: "예시 데이터로 보기",
-    failWrites: "추가·체크 일부러 실패시키기",
-    loseReply: "추가 응답만 잃어버리기 (저장은 됨)",
+    failWrites: "저장 일부러 실패시키기",
+    loseReply: "저장 응답만 잃어버리기 (저장은 됨)",
     offline: "인터넷 끊긴 척하기",
     phoneEdit: "폰에서 바꾼 척하기",
     syncNow: "자동 새로고침 지금 하기",

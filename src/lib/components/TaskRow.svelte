@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EditForm from "./EditForm.svelte";
   import Icon from "./Icon.svelte";
   import { dueLabel } from "$lib/dates";
   import { ko } from "$lib/strings";
@@ -16,6 +17,7 @@
   const completed = $derived(saved?.completed ?? false);
   const title = $derived(task.title || ko.tasks.untitled);
   const late = $derived(!completed && task.due !== null && task.due < today);
+  const editor = $derived(saved && store.editors[saved.id]);
   let openNotes = $state(false);
 </script>
 
@@ -25,23 +27,31 @@
     role="checkbox"
     aria-checked={completed}
     aria-label={completed ? ko.tasks.uncheck(title) : ko.tasks.check(title)}
-    disabled={!saved}
+    disabled={!saved || editor?.gone}
     onclick={() => saved && store.toggle(saved)}
   >
     <span>{#if completed}<Icon name="check" size={12} />{/if}</span>
   </button>
-  <div class="body">
-    <p class="title">{title}</p>
-    {#if task.notes}
-      <button class="notes" class:open={openNotes} onclick={() => (openNotes = !openNotes)}>{task.notes}</button>
-    {/if}
-    {#if task.due && !completed}
-      {@const label = dueLabel(task.due, today)}
-      <p class="due" class:late class:today={task.due === today}>
-        {late ? ko.tasks.overdue(label) : ko.tasks.due(label)}
-      </p>
-    {/if}
-  </div>
+  {#if saved && editor}
+    <EditForm {editor} task={saved} {today} />
+  {:else}
+    <div class="body">
+      {#if saved}
+        <button class="title" aria-label={ko.edit.open(title)} onclick={() => store.edit(saved)}>{title}</button>
+      {:else}
+        <p class="title">{title}</p>
+      {/if}
+      {#if task.notes}
+        <button class="notes" class:open={openNotes} onclick={() => (openNotes = !openNotes)}>{task.notes}</button>
+      {/if}
+      {#if task.due && !completed}
+        {@const label = dueLabel(task.due, today)}
+        <p class="due" class:late class:today={task.due === today}>
+          {late ? ko.tasks.overdue(label) : ko.tasks.due(label)}
+        </p>
+      {/if}
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -110,6 +120,12 @@
 
   .title {
     overflow-wrap: anywhere;
+  }
+
+  button.title {
+    display: block;
+    width: 100%;
+    text-align: left;
   }
 
   .completed .title {
