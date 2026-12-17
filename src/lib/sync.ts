@@ -50,8 +50,9 @@ export function startSync(): () => void {
     if (!away) soon();
   };
   const offPower = on<"display_on" | "display_off" | "resume">("power", (e) => {
-    away = e === "display_off";
-    if (away) schedule(AWAY_MS);
+    // 절전 해제는 화면이 꺼진 채로도 온다. 한 번 확인은 하되, 간격은 화면이 켜져야 되돌린다.
+    if (e !== "resume") away = e === "display_off";
+    if (e === "display_off") schedule(AWAY_MS);
     else soon();
   });
   window.addEventListener("online", online);
