@@ -110,6 +110,26 @@ export async function demoCall<T>(cmd: string, args: Record<string, unknown>): P
         t.updated = stamp();
         return structuredClone(t);
       }
+      case "tasks_update": {
+        // 서버처럼, 이미 지워진 항목도 지워진 채로 고쳐 준다.
+        await wait(700);
+        const t = data[listId].find((x) => x.id === args.taskId)!;
+        if (args.title !== undefined) t.title = args.title as string;
+        if (args.notes !== undefined) t.notes = (args.notes as string) || null;
+        if (args.due !== undefined) t.due = (args.due as string) || null;
+        t.updated = stamp();
+        return structuredClone(t);
+      }
+      case "tasks_delete": {
+        // 서버처럼 하위까지 지우고, 이미 지워진 항목이면 아무 일도 하지 않는다.
+        await wait(700);
+        for (const t of data[listId]) {
+          if (!t.deleted && (t.id === args.taskId || t.parent === args.taskId)) {
+            Object.assign(t, { deleted: true, updated: stamp() });
+          }
+        }
+        return null;
+      }
       case "widget_state":
         return { visible: true, always_on_top: false, dock: true, docked: true, apart: false, autostart: false };
       case "auth_verify":

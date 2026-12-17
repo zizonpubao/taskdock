@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { flip } from "svelte/animate";
+  import { cubicOut } from "svelte/easing";
   import { prefersReducedMotion } from "svelte/motion";
   import AddForm from "./AddForm.svelte";
   import Icon from "./Icon.svelte";
   import TaskRow from "./TaskRow.svelte";
   import { errorText } from "$lib/errors";
   import { ko } from "$lib/strings";
-  import { store } from "$lib/tasks.svelte";
+  import { store, type Notice } from "$lib/tasks.svelte";
 
   let { today }: { today: string } = $props();
 
@@ -14,7 +14,15 @@
   const DONE_KEY = "taskdock.showDone";
   let showDone = $state(localStorage.getItem(DONE_KEY) === "1");
   let limit = $state(PAGE);
-  const move = $derived({ duration: prefersReducedMotion.current ? 0 : 180 });
+  /** 줄이 자리를 옮길 때 미끄러지게 한다. svelte의 flip은 높이도 늘려서 편집 칸이 찌그러져 펼쳐진다. */
+  function slide(_: Element, { from, to }: { from: DOMRect; to: DOMRect }) {
+    const dy = from.top - to.top;
+    return {
+      duration: prefersReducedMotion.current ? 0 : 180,
+      easing: cubicOut,
+      css: (_t: number, u: number) => `transform: translateY(${u * dy}px)`,
+    };
+  }
   // 상위가 같은 칸에 있을 때만 들여쓴다.
   const openIds = $derived(new Set(store.open.map((t) => t.id)));
 
@@ -27,6 +35,13 @@
     showDone = !showDone;
     localStorage.setItem(DONE_KEY, showDone ? "1" : "0");
   }
+
+  const noticeText = ({ kind, title }: Notice) =>
+    ({
+      complete: ko.notice.completeFailed,
+      uncomplete: ko.notice.uncompleteFailed,
+      remove: ko.notice.removeFailed,
+    })[kind](title || ko.tasks.untitled);
 </script>
 
 {#if store.listId}<AddForm {today} />{/if}
@@ -39,11 +54,28 @@
       <button onclick={() => store.discard(d)}>{ko.add.discard}</button>
     </div>
   {/each}
+  {#each store.failedEdits as e (e.id)}
+    {@const gone = e.error?.code === "gone"}
+    <div class="message">
+      <p><b>{ko.edit.failed}: {e.task.title || ko.tasks.untitled}</b><br />{e.error && errorText(e.error)}</p>
+      <button onclick={() => store.retryEdit(e)}>{gone ? ko.edit.saveAsNew : ko.tasks.retry}</button>
+      <button onclick={() => store.discardEdit(e)}>{ko.edit.discard}</button>
+    </div>
+  {/each}
+  {#each store.undoable as r (r.id)}
+    <div class="message calm">
+      <p>
+        <b>{ko.edit.removed}: {r.title || ko.tasks.untitled}</b>
+        {#if r.children}<br />{ko.edit.removedWith(r.children)}{/if}
+      </p>
+      <button onclick={() => store.undoRemove(r)}>{ko.edit.undo}</button>
+    </div>
+  {/each}
   {#if store.notice}
     {@const n = store.notice}
     <div class="message">
       <p>
-        <b>{n.completed ? ko.notice.completeFailed(n.title) : ko.notice.uncompleteFailed(n.title)}</b>
+        <b>{noticeText(n)}</b>
         <br />{errorText(n.error)}
       </p>
       <button class="x" aria-label={ko.notice.dismiss} title={ko.notice.dismiss} onclick={() => (store.notice = null)}>
@@ -66,7 +98,7 @@
         <li><TaskRow task={d} {today} /></li>
       {/each}
       {#each store.open as t (t.id)}
-        <li animate:flip={move}>
+        <li animate:slide>
           <TaskRow task={t} {today} child={t.parent !== null && openIds.has(t.parent)} />
         </li>
       {/each}
@@ -121,10 +153,16 @@
     line-height: 1.45;
   }
 
+  .calm {
+    border-color: var(--line);
+    background: rgb(6 12 20 / 0.82);
+  }
+
   .message p {
     flex: 1;
     min-width: 0;
     margin: 0;
+    word-break: keep-all;
     overflow-wrap: anywhere;
   }
 

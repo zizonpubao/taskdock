@@ -123,6 +123,30 @@ pub async fn tasks_set_completed(
     tasks::set_completed(&google.api, &list_id, &task_id, completed).await
 }
 
+/// 제목·메모·마감일 수정. 생략한 항목은 그대로 두고, 빈 글이면 그 항목을 지운다.
+#[tauri::command]
+pub async fn tasks_update(
+    google: State<'_, Google>,
+    list_id: String,
+    task_id: String,
+    title: Option<String>,
+    notes: Option<String>,
+    due: Option<String>,
+) -> Result<Task, GoogleError> {
+    let edit = tasks::TaskEdit { title, notes, due };
+    tasks::update_task(&google.api, &list_id, &task_id, &edit).await
+}
+
+/// 삭제 (하위 할 일도 함께).
+#[tauri::command]
+pub async fn tasks_delete(
+    google: State<'_, Google>,
+    list_id: String,
+    task_id: String,
+) -> Result<(), GoogleError> {
+    tasks::delete_task(&google.api, &list_id, &task_id).await
+}
+
 /// 개발용: 메모리의 access token을 만료("expire")시키거나 깨뜨려("corrupt") 갱신 경로를 시험한다.
 #[cfg(debug_assertions)]
 #[tauri::command]

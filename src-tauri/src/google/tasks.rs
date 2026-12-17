@@ -1,4 +1,4 @@
-//! Google Tasks API: 목록 조회, 할 일 조회·추가·완료/완료 취소.
+//! Google Tasks API: 목록 조회, 할 일 조회·추가·수정·완료/완료 취소·삭제.
 //!
 //! 호출은 모두 `http::Api`를 거친다 (토큰 부착·만료 전 갱신·401 재시도는 거기서).
 //! 프런트로 보내는 타입(`TaskList`, `Task`)은 화면에 필요한 필드만 담는다.
@@ -69,6 +69,15 @@ pub struct ListOptions {
 #[derive(Debug, Clone, Default)]
 pub struct NewTask {
     pub title: String,
+    pub notes: Option<String>,
+    pub due: Option<String>,
+}
+
+/// 고칠 항목만 담는다. `None`은 그대로 두기, 빈 글은 지우기(메모·마감일만).
+/// 바꾸지 않은 항목을 함께 보내면 그사이 폰에서 바꾼 것을 덮어쓰게 된다.
+#[derive(Debug, Clone, Default)]
+pub struct TaskEdit {
+    pub title: Option<String>,
     pub notes: Option<String>,
     pub due: Option<String>,
 }
@@ -195,6 +204,30 @@ pub async fn set_completed(
     Ok(raw.into())
 }
 
+/// 제목·메모·마감일 수정. 바뀐 할 일을 돌려준다.
+/// 이미 지워진 할 일도 서버는 오류 없이 고쳐 주므로(지워진 채로), 부르는 쪽에서 `deleted`를 확인해야 한다.
+pub async fn update_task(
+    api: &Api,
+    list_id: &str,
+    task_id: &str,
+    edit: &TaskEdit,
+) -> Result<Task> {
+    let body = edit_body(edit)?;
+    let url = task_url(list_id, Some(task_id));
+    let raw: RawTask = api.send(Method::PATCH, url.as_str(), Some(&body)).await?;
+    Ok(raw.into())
+}
+
+/// 삭제. 하위 할 일도 서버가 함께 지운다. 이미 지워진 할 일을 또 지워도 성공(204)으로 온다.
+pub async fn delete_task(api: &Api, list_id: &str, task_id: &str) -> Result<()> {
+    let url = task_url(list_id, Some(task_id));
+    match api.send(Method::DELETE, url.as_str(), None::<&()>).await {
+        // 목록째 지워졌거나 오래전에 지워진 할 일: 바라던 결과와 같다.
+        Err(GoogleError::Api { status: 404 | 410, .. }) => Ok(()),
+        result => result,
+    }
+}
+
 // ---------- 순수 로직 (단위 테스트 대상) ----------
 
 fn base() -> Url {
@@ -311,6 +344,28 @@ fn insert_body(new: &NewTask) -> Result<Value> {
     if let Some(date) = new.due.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
         let due = date_to_due(date).ok_or_else(|| GoogleError::InvalidInput("due".into()))?;
         body["due"] = json!(due);
+    }
+    Ok(body)
+}
+
+/// 수정 PATCH 본문. 메모·마감일을 지울 때는 null로 보내야 한다.
+fn edit_body(edit: &TaskEdit) -> Result<Value> {
+    let mut body = json!({});
+    if let Some(title) = edit.title.as_deref().map(str::trim) {
+        if title.is_empty() {
+            return Err(GoogleError::InvalidInput("title".into()));
+        }
+        body["title"] = json!(title);
+    }
+    if let Some(notes) = edit.notes.as_deref().map(str::trim) {
+        body["notes"] = if notes.is_empty() { Value::Null } else { json!(notes) };
+    }
+    if let Some(date) = edit.due.as_deref().map(str::trim) {
+        body["due"] = if date.is_empty() {
+            Value::Null
+        } else {
+            json!(date_to_due(date).ok_or_else(|| GoogleError::InvalidInput("due".into()))?)
+        };
     }
     Ok(body)
 }
@@ -532,6 +587,34 @@ mod tests {
         })
         .unwrap_err();
         assert_eq!(e.code(), "invalid_input");
+    }
+
+    #[test]
+    fn edit_body_sends_only_changes_and_clears_with_null() {
+        let body = |title: Option<&str>, notes: Option<&str>, due: Option<&str>| {
+            edit_body(&TaskEdit {
+                title: title.map(Into::into),
+                notes: notes.map(Into::into),
+                due: due.map(Into::into),
+            })
+        };
+        assert_eq!(body(Some(" 장보기 "), None, None).unwrap(), json!({"title": "장보기"}));
+        assert_eq!(
+            body(None, Some("  "), Some("")).unwrap(),
+            json!({"notes": null, "due": null})
+        );
+        assert_eq!(
+            body(None, Some("둘\n셋"), Some("2026-12-24")).unwrap(),
+            json!({"notes": "둘\n셋", "due": "2026-12-24T00:00:00.000Z"})
+        );
+        assert_eq!(body(Some(" "), None, None).unwrap_err().code(), "invalid_input");
+        assert_eq!(body(None, None, Some("12/24")).unwrap_err().code(), "invalid_input");
+    }
+
+    /// `http::Api::send`가 본문 없는 204를 `null`로 바꿔 주므로 삭제의 응답 타입은 `()`로 충분하다.
+    #[test]
+    fn empty_reply_reads_as_unit() {
+        assert!(serde_json::from_slice::<()>(b"null").is_ok());
     }
 
     #[test]
