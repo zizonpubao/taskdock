@@ -15,6 +15,13 @@ const MARGIN: f64 = 8.0;
 const GRIP_W: f64 = 80.0;
 const GRIP_H: f64 = 40.0;
 
+/// 창 테두리와 눈에 보이는 카드 사이의 투명한 여백 (`+page.svelte`의 main 여백과 같게).
+const INSET: f64 = 8.0;
+/// 캘린더 옆에 붙일 때 두 카드 사이의 거리.
+const DOCK_GAP: f64 = 8.0;
+/// 붙어 있던 자리에서 이만큼 안에 놓으면 떼어 내려던 것이 아니라고 본다.
+const DOCK_SNAP: f64 = 48.0;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Rect {
     pub x: i32,
@@ -128,6 +135,37 @@ pub fn resolve(saved: Option<&Placement>, monitors: &[Monitor]) -> Option<Rect> 
 pub fn with_height(window: Rect, height: f64, m: &Monitor) -> Rect {
     let room = (m.work.y + m.work.h - window.y).max(px(MIN_HEIGHT, m.scale));
     Rect { h: size(height, m).1.min(room), ..window }
+}
+
+/// 다른 위젯(캘린더) 옆에 붙을 자리. 오른쪽이 먼저고, 모자라면 왼쪽, 둘 다 모자라면 None.
+/// 위아래 선은 눈에 보이는 카드끼리 맞춘다. 높이도 따라가지만 위젯이 가질 수 있는 높이까지만.
+pub fn beside(target: Rect, monitors: &[Monitor]) -> Option<Rect> {
+    let m = monitor_of(&target, monitors)?;
+    let (w, h) = target.overlap(&m.bounds);
+    if w == 0 || h == 0 {
+        return None; // 화면 밖에 치워 둔 창
+    }
+    let (inset, gap) = (px(INSET, m.scale), px(DOCK_GAP, m.scale));
+    let card_w = px(WIDTH, m.scale) - 2 * inset;
+    let right = target.x + target.w + gap;
+    let left = target.x - gap - card_w;
+    let x = if right >= m.work.x && right + card_w <= m.work.x + m.work.w {
+        right
+    } else if left >= m.work.x && left + card_w <= m.work.x + m.work.w {
+        left
+    } else {
+        return None;
+    };
+    let limit = |height| px(height, m.scale) - 2 * inset;
+    let card_h = target.h.clamp(limit(MIN_HEIGHT), limit(MAX_HEIGHT)).min(m.work.h);
+    let card = clamp(Rect::new(x, target.y, card_w, card_h), &m.work);
+    Some(Rect::new(card.x - inset, card.y - inset, card_w + 2 * inset, card_h + 2 * inset))
+}
+
+/// 끌어 놓은 자리가 붙어 있던 자리에서 거의 벗어나지 않았는지.
+pub fn still_beside(dropped: &Rect, spot: &Rect, monitors: &[Monitor]) -> bool {
+    let snap = monitor_of(spot, monitors).map_or(0, |m| px(DOCK_SNAP, m.scale));
+    (dropped.x - spot.x).abs() <= snap && (dropped.y - spot.y).abs() <= snap
 }
 
 fn primary(monitors: &[Monitor]) -> Option<&Monitor> {
@@ -267,6 +305,71 @@ mod tests {
         assert_eq!(at(0, 5000.0), m.work.h);
         assert_eq!(at(200, 5000.0), m.work.h - 200);
         assert_eq!(at(900, 5000.0), px(MIN_HEIGHT, 1.25), "화면 아래에 걸쳐 있어도 최소 높이");
+    }
+
+    /// 이 PC의 실제 캘린더 창 크기.
+    fn calendar(x: i32, y: i32) -> Rect {
+        Rect::new(x, y, 1232, 934)
+    }
+    fn card(window: Rect, scale: f64) -> Rect {
+        let i = px(INSET, scale);
+        Rect::new(window.x + i, window.y + i, window.w - 2 * i, window.h - 2 * i)
+    }
+
+    #[test]
+    fn docks_to_the_right_with_matching_edges() {
+        let r = beside(calendar(83, 48), &[laptop()]).unwrap();
+        assert_eq!(r.w, 450, "폭은 그대로");
+        let c = card(r, 1.25);
+        assert_eq!(c.x, 83 + 1232 + 10, "두 카드 사이 8 (배율 1.25)");
+        assert_eq!((c.y, c.h), (48, 934), "위아래 선이 같음");
+    }
+
+    #[test]
+    fn docks_to_the_left_or_not_at_all_when_there_is_no_room() {
+        let m = [laptop()];
+        // 카드 폭 430 + 사이 10. 오른쪽에 딱 맞는 자리까지는 오른쪽.
+        let at = |x| beside(calendar(x, 48), &m).map(|r| card(r, 1.25).x);
+        assert_eq!(at(1920 - 440 - 1232), Some(1920 - 430));
+        assert_eq!(at(1920 - 440 - 1232 + 1), None, "왼쪽도 모자람");
+        assert_eq!(at(440), Some(0));
+        assert_eq!(at(600), Some(160));
+        assert_eq!(at(1800), Some(1360), "오른쪽 끝에 걸친 캘린더");
+        let wide = Rect::new(0, 0, 1920, 1000);
+        assert_eq!(beside(wide, &m), None);
+        assert_eq!(beside(calendar(-32000, -32000), &m), None, "화면 밖");
+        assert_eq!(beside(calendar(83, 48), &[]), None);
+    }
+
+    #[test]
+    fn docked_height_follows_within_limits_and_stays_on_screen() {
+        let m = [laptop()];
+        let at = |y, h| card(beside(Rect::new(83, y, 1232, h), &m).unwrap(), 1.25);
+        assert_eq!(at(48, 300), Rect::new(1325, 48, 430, 430), "최소 높이 360");
+        assert_eq!(at(700, 300).y, m[0].work.h - 430, "작업 표시줄에 가리지 않게 위로");
+        assert_eq!(at(0, 5000).h, m[0].work.h);
+        assert_eq!(at(-20, 800).y, 0);
+        let c = card(beside(Rect::new(-3000, -500, 1200, 2000), &[external()]).unwrap(), 1.5);
+        assert_eq!((c.y, c.h), (-500, px(MAX_HEIGHT, 1.5) - 24), "최대 높이 960");
+    }
+
+    #[test]
+    fn docks_on_the_calendars_monitor_with_its_scale() {
+        let monitors = [laptop(), external()];
+        let r = beside(Rect::new(-3000, -300, 1200, 1000), &monitors).unwrap();
+        assert_eq!((r.x, r.w), (-3000 + 1200, 540), "사이 12 - 여백 12");
+        // 옆 모니터로 넘어가지 않고 왼쪽에 붙는다.
+        let r = beside(Rect::new(-1300, -300, 1200, 1000), &monitors).unwrap();
+        assert_eq!(r.x + r.w, -1300);
+    }
+
+    #[test]
+    fn small_nudges_stay_docked() {
+        let m = [laptop()];
+        let spot = beside(calendar(83, 48), &m).unwrap();
+        let moved = |dx, dy| still_beside(&Rect { x: spot.x + dx, y: spot.y + dy, ..spot }, &spot, &m);
+        assert!(moved(0, 0) && moved(60, -60));
+        assert!(!moved(61, 0) && !moved(0, -61));
     }
 
     #[test]

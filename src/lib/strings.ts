@@ -7,6 +7,10 @@ export const ko = {
   // 창 (같은 문구가 트레이 메뉴에도 있다: src-tauri/src/strings.rs)
   widget: {
     onTop: "항상 위에 표시",
+    dock: "캘린더 옆에 붙이기",
+    dockWaiting: "대기 중",
+    dockHint:
+      "캘린더 위젯(CalendarView)이 있으면 옆에 붙어 따라다닙니다. 없거나 옆에 자리가 없으면 원래 자리에 있습니다.",
     autostart: "Windows 시작 시 자동 실행",
     hide: "위젯 숨기기",
     hideHint: "작업 표시줄 오른쪽의 TaskDock 아이콘을 누르면 다시 보입니다.",

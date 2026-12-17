@@ -1,7 +1,17 @@
 <script lang="ts">
   // 카드 아래쪽 가장자리를 끌어 높이를 바꾼다. 테두리 없는 창이라 Windows의 크기 조절 테두리가 없다.
-  import { widget } from "$lib/api.svelte";
+  // 캘린더 옆에 붙어 있을 때는 캘린더 높이를 따르므로 나오지 않는다.
+  import { onMount } from "svelte";
+  import { on, widget } from "$lib/api.svelte";
   import { ko } from "$lib/strings";
+  import type { WidgetState } from "$lib/types";
+
+  let docked = $state(false);
+  onMount(() => {
+    const off = on<WidgetState>("widget-state", (s) => (docked = s.docked));
+    void widget.state().then((s) => (docked = s?.docked ?? false));
+    return off;
+  });
 
   let from: { y: number; height: number } | null = $state.raw(null);
   let wanted = 0;
@@ -38,16 +48,18 @@
   }
 </script>
 
-<div
-  class="grip"
-  class:active={from}
-  title={ko.resizeHint}
-  aria-hidden="true"
-  onpointerdown={start}
-  onpointermove={move}
-  onpointerup={end}
-  onlostpointercapture={() => (from = null)}
-></div>
+{#if !docked}
+  <div
+    class="grip"
+    class:active={from}
+    title={ko.resizeHint}
+    aria-hidden="true"
+    onpointerdown={start}
+    onpointermove={move}
+    onpointerup={end}
+    onlostpointercapture={() => (from = null)}
+  ></div>
+{/if}
 
 <style>
   .grip {

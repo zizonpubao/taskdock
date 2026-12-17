@@ -10,6 +10,7 @@ use crate::widget::{self, WidgetState};
 struct Items {
     show: MenuItem<Wry>,
     on_top: CheckMenuItem<Wry>,
+    dock: CheckMenuItem<Wry>,
     autostart: CheckMenuItem<Wry>,
 }
 
@@ -18,6 +19,7 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
     let items = Items {
         show: MenuItem::with_id(app, "show", s::TRAY_HIDE, true, none)?,
         on_top: CheckMenuItem::with_id(app, "on_top", s::TRAY_ON_TOP, true, false, none)?,
+        dock: CheckMenuItem::with_id(app, "dock", s::TRAY_DOCK, true, false, none)?,
         autostart: CheckMenuItem::with_id(app, "autostart", s::TRAY_AUTOSTART, true, false, none)?,
     };
     let menu = Menu::with_items(
@@ -25,6 +27,7 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
         &[
             &items.show,
             &items.on_top,
+            &items.dock,
             &items.autostart,
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, "quit", s::TRAY_QUIT, true, none)?,
@@ -42,6 +45,7 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
                 "show" if now.visible => widget::hide(app),
                 "show" => widget::reveal(app),
                 "on_top" => widget::set_on_top(app, !now.always_on_top),
+                "dock" => widget::set_dock(app, !now.dock),
                 "autostart" => widget::set_autostart(app, now.autostart != Some(true)),
                 "quit" => app.exit(0),
                 _ => {}
@@ -70,6 +74,7 @@ pub fn sync(app: &AppHandle, now: &WidgetState) {
     let Some(items) = app.try_state::<Items>() else { return };
     let _ = items.show.set_text(if now.visible { s::TRAY_HIDE } else { s::TRAY_SHOW });
     let _ = items.on_top.set_checked(now.always_on_top);
+    let _ = items.dock.set_checked(now.dock);
     let _ = items.autostart.set_checked(now.autostart == Some(true));
     let _ = items.autostart.set_enabled(now.autostart.is_some());
 }

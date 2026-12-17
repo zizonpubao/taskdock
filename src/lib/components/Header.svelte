@@ -47,6 +47,11 @@
     await readWidget();
   }
 
+  async function toggleDock() {
+    await widgetApi.setDock(!widget?.dock);
+    await readWidget();
+  }
+
   async function toggleAutostart() {
     await widgetApi.setAutostart(!widget?.autostart);
     await readWidget();
@@ -148,6 +153,16 @@
       <button role="menuitemcheckbox" aria-checked={widget?.always_on_top ?? false} onclick={toggleOnTop}>
         <span class="mark">{#if widget?.always_on_top}<Icon name="check" size={12} />{/if}</span>
         {ko.widget.onTop}
+      </button>
+      <button
+        role="menuitemcheckbox"
+        aria-checked={widget?.dock ?? false}
+        title={ko.widget.dockHint}
+        onclick={toggleDock}
+      >
+        <span class="mark">{#if widget?.dock}<Icon name="check" size={12} />{/if}</span>
+        {ko.widget.dock}
+        {#if widget?.dock && !widget.docked}<small>{ko.widget.dockWaiting}</small>{/if}
       </button>
       {#if widget?.autostart !== null}
         <button role="menuitemcheckbox" aria-checked={widget?.autostart ?? false} onclick={toggleAutostart}>
@@ -336,6 +351,12 @@
     flex: none;
     width: 12px;
     color: var(--lamp);
+  }
+
+  .menu small {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--soft);
   }
 
   .name {
