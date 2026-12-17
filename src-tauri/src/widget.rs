@@ -155,7 +155,7 @@ fn remember_position(app: &AppHandle) {
 }
 
 // ---- 캘린더 옆에 붙기 ----
-// 붙은 자리는 settings.placement에 저장하지 않는다. 그래서 떨어지면 원래 자리로 돌아간다.
+// 붙은 자리는 settings.placement에 저장하지 않는다. 그래서 붙이기를 끄면 원래 자리로 돌아간다.
 
 fn dock_spot(app: &AppHandle) -> Option<Rect> {
     if !settings::get(app).dock_calendar {
@@ -177,7 +177,7 @@ pub fn follow(app: &AppHandle) -> bool {
     true
 }
 
-/// 1초마다: 캘린더가 나타났으면 붙고, 없어졌거나 옆에 자리가 없으면 원래 자리로 돌아간다.
+/// 1초마다: 캘린더가 나타났으면 붙고, 없어졌으면 그 자리에 남고, 옆에 자리가 없으면 원래 자리로 돌아간다.
 /// 떨어지는 것은 여기서만 정한다. 캘린더가 잠깐 숨었다 나올 때 위젯이 튀지 않게.
 pub fn check_dock(app: &AppHandle) {
     if desktop::is_busy() || !settings::get(app).dock_calendar {
@@ -185,8 +185,11 @@ pub fn check_dock(app: &AppHandle) {
     }
     desktop::calendar::refresh();
     if !follow(app) && DOCKED.swap(false, Ordering::SeqCst) {
-        eprintln!("[widget] undocked");
-        restore_saved(app);
+        let gone = desktop::calendar::rect().is_none();
+        eprintln!("[widget] undocked (calendar gone: {gone})");
+        if !gone {
+            restore_saved(app); // 그대로 두면 옮겨 온 캘린더와 겹친다.
+        }
         publish(app);
     }
 }

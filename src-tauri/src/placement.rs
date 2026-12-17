@@ -139,6 +139,7 @@ pub fn with_height(window: Rect, height: f64, m: &Monitor) -> Rect {
 
 /// 다른 위젯(캘린더) 옆에 붙을 자리. 오른쪽이 먼저고, 모자라면 왼쪽, 둘 다 모자라면 None.
 /// 위아래 선은 눈에 보이는 카드끼리 맞춘다. 높이도 따라가지만 위젯이 가질 수 있는 높이까지만.
+/// 화면 끝이나 작업 표시줄 밑으로 나간 부분은 빼고, 보이는 부분에 맞춘다.
 pub fn beside(target: Rect, monitors: &[Monitor]) -> Option<Rect> {
     let m = monitor_of(&target, monitors)?;
     let (w, h) = target.overlap(&m.bounds);
@@ -157,8 +158,10 @@ pub fn beside(target: Rect, monitors: &[Monitor]) -> Option<Rect> {
         return None;
     };
     let limit = |height| px(height, m.scale) - 2 * inset;
-    let card_h = target.h.clamp(limit(MIN_HEIGHT), limit(MAX_HEIGHT)).min(m.work.h);
-    let card = clamp(Rect::new(x, target.y, card_w, card_h), &m.work);
+    let top = target.y.max(m.work.y);
+    let shown = (target.y + target.h).min(m.work.y + m.work.h) - top;
+    let card_h = shown.clamp(limit(MIN_HEIGHT), limit(MAX_HEIGHT)).min(m.work.h);
+    let card = clamp(Rect::new(x, top, card_w, card_h), &m.work);
     Some(Rect::new(card.x - inset, card.y - inset, card_w + 2 * inset, card_h + 2 * inset))
 }
 
@@ -348,7 +351,8 @@ mod tests {
         assert_eq!(at(48, 300), Rect::new(1325, 48, 430, 430), "최소 높이 360");
         assert_eq!(at(700, 300).y, m[0].work.h - 430, "작업 표시줄에 가리지 않게 위로");
         assert_eq!(at(0, 5000).h, m[0].work.h);
-        assert_eq!(at(-20, 800).y, 0);
+        assert_eq!(at(-20, 800), Rect::new(1325, 0, 430, 780), "위로 나간 만큼 짧게");
+        assert_eq!(at(205, 934), Rect::new(1325, 205, 430, m[0].work.h - 205), "윗선을 지키고 짧게");
         let c = card(beside(Rect::new(-3000, -500, 1200, 2000), &[external()]).unwrap(), 1.5);
         assert_eq!((c.y, c.h), (-500, px(MAX_HEIGHT, 1.5) - 24), "최대 높이 960");
     }
