@@ -2,6 +2,7 @@
 //! Tasks·(나중에) Calendar 모듈은 이것만 쓰면 된다.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use reqwest::{Method, StatusCode};
@@ -34,11 +35,13 @@ struct ErrorDetail {
 pub struct Api {
     http: reqwest::Client,
     auth: Arc<Auth>,
+    /// 마지막 요청이 실패했는지. 언제 다시 되기 시작했는지 로그에 남기는 데 쓴다.
+    failing: AtomicBool,
 }
 
 impl Api {
     pub fn new(http: reqwest::Client, auth: Arc<Auth>) -> Self {
-        Self { http, auth }
+        Self { http, auth, failing: AtomicBool::new(false) }
     }
 
     pub async fn get<T: DeserializeOwned>(&self, url: &str) -> Result<T> {
@@ -47,6 +50,25 @@ impl Api {
 
     /// JSON 본문(있으면)을 보내고 JSON 응답을 받는다. 본문 없는 응답(204)은 `null`로 해석한다.
     pub async fn send<T: DeserializeOwned, B: Serialize + ?Sized>(
+        &self,
+        method: Method,
+        url: &str,
+        body: Option<&B>,
+    ) -> Result<T> {
+        let result = self.request(method.clone(), url, body).await;
+        // 주소에는 목록·할 일 id가 들어 있어 적지 않는다.
+        match &result {
+            Ok(_) if self.failing.swap(false, Ordering::SeqCst) => log!("[api] 다시 됨"),
+            Ok(_) => {}
+            Err(e) => {
+                self.failing.store(true, Ordering::SeqCst);
+                log!("[api] {method} 실패: {}", e.log_text());
+            }
+        }
+        result
+    }
+
+    async fn request<T: DeserializeOwned, B: Serialize + ?Sized>(
         &self,
         method: Method,
         url: &str,
@@ -64,6 +86,7 @@ impl Api {
 
             if status == StatusCode::UNAUTHORIZED && !retried {
                 // 서버 쪽에서 토큰이 무효화됨(만료 시각 전이라도): 버리고 갱신해서 한 번 더.
+                log!("[api] 401: 토큰을 새로 받아 다시 시도");
                 self.auth.invalidate(&token).await;
                 retried = true;
                 continue;

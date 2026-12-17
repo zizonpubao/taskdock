@@ -22,15 +22,19 @@ export type Task = {
 
 export type NewTask = { title: string; notes: string | null; due: string | null };
 
-/** dock은 "캘린더 옆에 붙이기"가 켜졌는지, docked는 지금 실제로 붙어 있는지.
+/** dock은 "캘린더 옆에 붙이기"가 켜졌는지, docked는 지금 실제로 붙어 있는지, apart는 끌어서 떼어 둔 상태인지.
  *  autostart가 null이면 이 빌드에서는 켤 수 없음 (개발 빌드). */
 export type WidgetState = {
   visible: boolean;
   always_on_top: boolean;
   dock: boolean;
   docked: boolean;
+  apart: boolean;
   autostart: boolean | null;
 };
+
+/** 로그 파일에 남길 수 있는 화면 쪽 일 (src-tauri/src/logfile.rs의 UiEvent). 할 일 내용은 넣을 수 없다. */
+export type UiEvent = { kind: "loaded" | "add_found" } | { kind: "error"; name: string; at: string };
 
 export type PinMethod = "owner" | "parent" | "bottom";
 export type PinStatus = {

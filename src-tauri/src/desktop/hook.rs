@@ -11,8 +11,8 @@ use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
     GWL_EXSTYLE, GWL_STYLE, GetWindowLongPtrW, HWND_BOTTOM, RegisterWindowMessageW, STYLESTRUCT,
-    SWP_NOZORDER, SetWindowLongPtrW, WINDOWPOS, WM_DISPLAYCHANGE, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE,
-    WM_STYLECHANGING, WM_WINDOWPOSCHANGING, WS_CHILD, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
+    SWP_NOZORDER, SetWindowLongPtrW, WINDOWPOS, WM_DISPLAYCHANGE, WM_ENDSESSION, WM_ENTERSIZEMOVE,
+    WM_EXITSIZEMOVE, WM_STYLECHANGING, WM_WINDOWPOSCHANGING, WS_CHILD, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
     WS_EX_TOOLWINDOW, WS_POPUP,
 };
 use windows::core::w;
@@ -110,6 +110,8 @@ unsafe extern "system" fn subclass_proc(
         WM_DISPLAYCHANGE => {
             DISPLAY_CHANGES.fetch_add(1, Ordering::SeqCst);
         }
+        // 이 뒤로는 "[app] 종료"를 남길 틈이 없다.
+        WM_ENDSESSION if wparam.0 != 0 => log!("[app] Windows 종료·로그오프"),
         WM_ENTERSIZEMOVE => DRAGGING.store(true, Ordering::SeqCst),
         WM_EXITSIZEMOVE => {
             if let Some(cb) = ON_DRAGGED.get() {

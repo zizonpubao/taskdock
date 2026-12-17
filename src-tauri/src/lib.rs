@@ -1,3 +1,7 @@
+// log! 매크로를 다른 모듈에서 쓰므로 가장 먼저.
+#[macro_use]
+mod logfile;
+
 #[cfg(windows)]
 mod desktop;
 mod google;
@@ -15,6 +19,7 @@ mod widget;
 
 #[cfg(windows)]
 use tauri::Manager;
+use tauri::RunEvent;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -29,6 +34,7 @@ pub fn run() {
     #[cfg(windows)]
     let builder = builder
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            log!("[app] 이미 켜져 있는데 다시 실행함");
             widget::reveal(app);
         }))
         .on_window_event(|window, event| {
@@ -41,6 +47,7 @@ pub fn run() {
     builder
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
+            logfile::init(app.handle());
             google::init(app.handle());
             #[cfg(windows)]
             {
@@ -71,6 +78,7 @@ pub fn run() {
             widget::widget_hide,
             #[cfg(windows)]
             widget::widget_resize,
+            logfile::log_ui,
             google::auth_status,
             google::auth_login,
             google::auth_cancel,
@@ -83,6 +91,11 @@ pub fn run() {
             #[cfg(debug_assertions)]
             google::auth_debug_tamper,
         ])
-        .run(context)
-        .expect("error while running tauri application");
+        .build(context)
+        .expect("error while running tauri application")
+        .run(|_app, event| {
+            if let RunEvent::Exit = event {
+                log!("[app] 종료");
+            }
+        });
 }

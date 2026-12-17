@@ -112,7 +112,7 @@ impl Auth {
             ),
             Ok(None) => (None, AuthState::SignedOut, None),
             Err(e) => {
-                eprintln!("[auth] 자격 증명 읽기 실패: {e}");
+                log!("[auth] 자격 증명 읽기 실패: {}", e.log_text());
                 (None, AuthState::SignedOut, Some(e))
             }
         };
@@ -151,7 +151,7 @@ impl Auth {
             return;
         }
         if let Err(e) = self.access_token().await {
-            eprintln!("[auth] 시작 시 토큰 확인 실패: {}", e.code());
+            log!("[auth] 시작 시 토큰 확인 실패: {}", e.log_text());
         }
     }
 
@@ -183,11 +183,11 @@ impl Auth {
         self.cancel.lock().unwrap().take();
         match &result {
             Ok(()) => {
-                eprintln!("[auth] 로그인 완료");
+                log!("[auth] 로그인 완료");
                 self.set_status(AuthState::SignedIn, None);
             }
             Err(e) => {
-                eprintln!("[auth] 로그인 실패: {}", e.code());
+                log!("[auth] 로그인 실패: {}", e.log_text());
                 self.set_status(AuthState::SignedOut, Some(e.clone()));
             }
         }
@@ -313,20 +313,20 @@ impl Auth {
                         scope: session.scope.clone(),
                     };
                     if let Err(e) = store::save(&saved) {
-                        eprintln!("[auth] 새 refresh token 저장 실패: {}", e.code());
+                        log!("[auth] 새 refresh token 저장 실패: {}", e.log_text());
                     }
                 }
-                eprintln!("[auth] access token 갱신 (유효 {}초)", tokens.expires_in);
+                log!("[auth] access token 갱신 (유효 {}초)", tokens.expires_in);
                 let token = tokens.access_token.clone();
                 session.access = Some(AccessToken::new(tokens.access_token, tokens.expires_in));
                 Ok(token)
             }
             Err(GoogleError::Api { message, .. }) if message == "invalid_grant" => {
                 // 사용자가 권한을 취소했거나 refresh token이 만료됨: 로그아웃 상태로 돌린다.
-                eprintln!("[auth] refresh token이 더 이상 유효하지 않음 → 로그아웃");
+                log!("[auth] refresh token이 더 이상 유효하지 않음 → 로그아웃");
                 *guard = None;
                 if let Err(e) = store::delete() {
-                    eprintln!("[auth] 저장된 토큰 삭제 실패: {}", e.code());
+                    log!("[auth] 저장된 토큰 삭제 실패: {}", e.log_text());
                 }
                 self.set_status(AuthState::SignedOut, Some(GoogleError::SignedOut));
                 Err(GoogleError::SignedOut)
@@ -355,7 +355,7 @@ impl Auth {
         if let Some(session) = old {
             self.revoke_in_background(session.refresh_token);
         }
-        eprintln!("[auth] 로그아웃");
+        log!("[auth] 로그아웃");
         result.map(|()| self.status())
     }
 
@@ -364,7 +364,7 @@ impl Auth {
         tauri::async_runtime::spawn(async move {
             let result = http.post(REVOKE_URL).form(&[("token", token)]).send().await;
             if let Err(e) = result {
-                eprintln!("[auth] 권한 취소 요청 실패: {}", GoogleError::from(e).code());
+                log!("[auth] 권한 취소 요청 실패: {}", GoogleError::from(e).log_text());
             }
         });
     }

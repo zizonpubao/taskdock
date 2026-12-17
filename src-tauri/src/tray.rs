@@ -30,6 +30,7 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
             &items.dock,
             &items.autostart,
             &PredefinedMenuItem::separator(app)?,
+            &MenuItem::with_id(app, "logs", s::TRAY_LOGS, true, none)?,
             &MenuItem::with_id(app, "quit", s::TRAY_QUIT, true, none)?,
         ],
     )?;
@@ -47,6 +48,7 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
                 "on_top" => widget::set_on_top(app, !now.always_on_top),
                 "dock" => widget::set_dock(app, !now.dock),
                 "autostart" => widget::set_autostart(app, now.autostart != Some(true)),
+                "logs" => crate::logfile::open_folder(app),
                 "quit" => app.exit(0),
                 _ => {}
             }

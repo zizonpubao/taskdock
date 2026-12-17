@@ -67,7 +67,7 @@ fn watch(hwnd: HWND) {
         .filter(|&h| h != 0)
         .collect();
     // 이벤트를 못 받아도 1초 감시 루프가 따라가게 한다.
-    eprintln!("[calendar] found {:?} (event hooks: {})", window_rect(hwnd), hooks.len());
+    log!("[calendar] 캘린더 찾음 {:?} (이벤트 {}개)", window_rect(hwnd), hooks.len());
     *HOOKS.lock().unwrap() = hooks;
 }
 

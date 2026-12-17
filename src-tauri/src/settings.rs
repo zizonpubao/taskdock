@@ -16,6 +16,8 @@ pub struct Settings {
     pub always_on_top: bool,
     /// 캘린더 위젯이 있으면 그 옆에 붙는다.
     pub dock_calendar: bool,
+    /// 붙이기는 켜 두고 위젯만 끌어서 떼어 둔 상태. 캘린더 옆에 다시 놓으면 풀린다.
+    pub apart: bool,
     /// 사용자가 마지막으로 놓은 자리. 모니터가 빠져 잠시 옮겨진 자리와 캘린더 옆에 붙은 자리는 저장하지 않는다.
     pub placement: Option<Placement>,
 }
@@ -25,6 +27,7 @@ impl Default for Settings {
         Self {
             always_on_top: false,
             dock_calendar: true,
+            apart: false,
             placement: None,
         }
     }
@@ -40,7 +43,7 @@ pub fn init(app: &AppHandle) {
         .path()
         .app_config_dir()
         .map(|dir| dir.join("settings.json"))
-        .inspect_err(|e| eprintln!("[settings] 설정 폴더를 찾지 못함: {e}"))
+        .inspect_err(|e| log!("[settings] 설정 폴더를 찾지 못함: {e}"))
         .ok();
     let current = path.as_deref().map(load).unwrap_or_default();
     app.manage(Store {
@@ -65,7 +68,7 @@ pub fn update(app: &AppHandle, change: impl FnOnce(&mut Settings)) {
     if let Some(path) = &store.path
         && let Err(e) = save(path, &current)
     {
-        eprintln!("[settings] 저장 실패: {e}");
+        log!("[settings] 저장 실패: {e}");
     }
 }
 
@@ -75,7 +78,7 @@ fn load(path: &Path) -> Settings {
         return Settings::default();
     };
     serde_json::from_str(&text).unwrap_or_else(|e| {
-        eprintln!("[settings] 설정 파일을 읽지 못해 기본값을 씀: {e}");
+        log!("[settings] 설정 파일을 읽지 못해 기본값을 씀: {e}");
         Settings::default()
     })
 }
@@ -104,6 +107,7 @@ mod tests {
         let want = Settings {
             always_on_top: true,
             dock_calendar: false,
+            apart: true,
             placement: Some(Placement {
                 x: -1200,
                 y: 40,
@@ -119,7 +123,7 @@ mod tests {
 
         fs::write(&path, r#"{"always_on_top":true,"나중에 생긴 항목":1}"#).unwrap();
         assert!(load(&path).always_on_top, "모르는 항목은 무시");
-        assert!(load(&path).dock_calendar, "예전 파일에 없는 항목은 기본값");
+        assert!(load(&path).dock_calendar && !load(&path).apart, "예전 파일에 없는 항목은 기본값");
         fs::write(&path, "{").unwrap();
         assert_eq!(load(&path), Settings::default(), "깨진 파일");
         fs::remove_dir_all(dir).unwrap();
