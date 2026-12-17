@@ -10,12 +10,24 @@ use tauri::{AppHandle, Manager};
 
 use crate::placement::Placement;
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub always_on_top: bool,
-    /// 사용자가 마지막으로 놓은 자리. 모니터가 빠져 잠시 옮겨진 자리는 저장하지 않는다.
+    /// 캘린더 위젯이 있으면 그 옆에 붙는다.
+    pub dock_calendar: bool,
+    /// 사용자가 마지막으로 놓은 자리. 모니터가 빠져 잠시 옮겨진 자리와 캘린더 옆에 붙은 자리는 저장하지 않는다.
     pub placement: Option<Placement>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            always_on_top: false,
+            dock_calendar: true,
+            placement: None,
+        }
+    }
 }
 
 pub struct Store {
@@ -91,6 +103,7 @@ mod tests {
 
         let want = Settings {
             always_on_top: true,
+            dock_calendar: false,
             placement: Some(Placement {
                 x: -1200,
                 y: 40,
@@ -106,6 +119,7 @@ mod tests {
 
         fs::write(&path, r#"{"always_on_top":true,"나중에 생긴 항목":1}"#).unwrap();
         assert!(load(&path).always_on_top, "모르는 항목은 무시");
+        assert!(load(&path).dock_calendar, "예전 파일에 없는 항목은 기본값");
         fs::write(&path, "{").unwrap();
         assert_eq!(load(&path), Settings::default(), "깨진 파일");
         fs::remove_dir_all(dir).unwrap();

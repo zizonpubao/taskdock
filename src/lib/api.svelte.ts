@@ -68,6 +68,7 @@ export const desktop = {
 export const widget = {
   state: () => call<WidgetState | null>("widget_state"),
   setOnTop: (on: boolean) => call<void>("widget_set_on_top", { on }),
+  setDock: (on: boolean) => call<void>("widget_set_dock", { on }),
   setAutostart: (on: boolean) => call<void>("widget_set_autostart", { on }),
   hide: () => call<void>("widget_hide"),
   /** height는 CSS 픽셀. done이면 이 크기를 기억한다. */

@@ -64,6 +64,8 @@ pub fn run() {
             #[cfg(windows)]
             widget::widget_set_on_top,
             #[cfg(windows)]
+            widget::widget_set_dock,
+            #[cfg(windows)]
             widget::widget_set_autostart,
             #[cfg(windows)]
             widget::widget_hide,

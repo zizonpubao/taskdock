@@ -11,7 +11,7 @@ use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
     GWL_EXSTYLE, GWL_STYLE, GetWindowLongPtrW, HWND_BOTTOM, RegisterWindowMessageW, STYLESTRUCT,
-    SWP_NOZORDER, SetWindowLongPtrW, WINDOWPOS, WM_DISPLAYCHANGE, WM_EXITSIZEMOVE,
+    SWP_NOZORDER, SetWindowLongPtrW, WINDOWPOS, WM_DISPLAYCHANGE, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE,
     WM_STYLECHANGING, WM_WINDOWPOSCHANGING, WS_CHILD, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
     WS_EX_TOOLWINDOW, WS_POPUP,
 };
@@ -23,6 +23,10 @@ pub static BOTTOM_MODE: AtomicBool = AtomicBool::new(false);
 pub static PARENT_MODE: AtomicBool = AtomicBool::new(false);
 /// 입력 중: WS_EX_NOACTIVATE를 빼서 키보드 포커스(IME 포함)를 받을 수 있게 한다.
 pub static INPUT_MODE: AtomicBool = AtomicBool::new(false);
+
+/// 사용자가 위젯을 끌고 있음. 놓은 뒤 처리까지 끝나야(`widget::dropped`) 풀린다.
+/// 놓자마자 풀면 그 사이에 캘린더 옆으로 되돌려져 떼어 낼 수 없다.
+pub static DRAGGING: AtomicBool = AtomicBool::new(false);
 
 /// 해상도·배율·모니터 구성이 바뀔 때마다 1씩 늘어난다.
 pub static DISPLAY_CHANGES: AtomicU32 = AtomicU32::new(0);
@@ -106,6 +110,7 @@ unsafe extern "system" fn subclass_proc(
         WM_DISPLAYCHANGE => {
             DISPLAY_CHANGES.fetch_add(1, Ordering::SeqCst);
         }
+        WM_ENTERSIZEMOVE => DRAGGING.store(true, Ordering::SeqCst),
         WM_EXITSIZEMOVE => {
             if let Some(cb) = ON_DRAGGED.get() {
                 cb();

@@ -5,6 +5,7 @@
 //! "항상 위"는 ① owner 연결을 유지한 채 z-order만 맨 위로 올린 상태다. ②·③은 맨 위에 둘 수 없어 쓰지 않는다.
 //! 시험 결과와 선택 이유는 docs/ROADMAP.md 1단계 메모 참고.
 
+pub mod calendar;
 mod hook;
 mod pin;
 mod shell;
@@ -114,7 +115,10 @@ pub fn init(app: &AppHandle, window: &WebviewWindow, on_top: bool) -> Result<(),
         // 창 프로시저 안이므로 저장은 빠져나간 뒤에 한다.
         std::thread::spawn(|| {
             if let Some(app) = APP.get() {
-                let _ = app.run_on_main_thread(|| crate::widget::remember_position(app));
+                let _ = app.run_on_main_thread(|| {
+                    hook::DRAGGING.store(false, Ordering::SeqCst);
+                    crate::widget::dropped(app);
+                });
             }
         });
     };
@@ -155,7 +159,8 @@ fn schedule_tick() {
     }
 }
 
-/// 1초마다: 바탕화면 창이 바뀌었으면 다시 붙이고, 잠깐 올린 위젯을 내리고, 모니터가 바뀌었으면 자리를 맞춘다.
+/// 1초마다: 바탕화면 창이 바뀌었으면 다시 붙이고, 잠깐 올린 위젯을 내리고, 모니터가 바뀌었으면 자리를 맞추고,
+/// 캘린더 옆에 붙거나 떨어질 때인지 본다.
 fn tick() {
     let Ok(mut guard) = STATE.try_lock() else {
         return;
@@ -188,16 +193,27 @@ fn tick() {
     }
 
     let changes = hook::DISPLAY_CHANGES.load(Ordering::SeqCst);
-    if changes != st.display_seen {
+    let settled = if changes != st.display_seen {
         st.display_seen = changes;
         st.display_pending = true;
-    } else if std::mem::take(&mut st.display_pending) {
-        drop(guard);
+        false
+    } else {
+        std::mem::take(&mut st.display_pending)
+    };
+    drop(guard);
+
+    let Some(app) = APP.get() else { return };
+    if settled {
         eprintln!("[desktop] display changed");
-        if let Some(app) = APP.get() {
-            crate::widget::restore_position(app);
-        }
+        crate::widget::restore_position(app);
     }
+    crate::widget::check_dock(app);
+}
+
+/// 위젯을 끌고 있거나 이 모듈이 창을 만지는 중이라 지금은 옮기면 안 되는지.
+/// 창을 만지는 도중에도 캘린더 이벤트가 같은 스레드로 들어올 수 있어 잠금을 기다리면 멈춘다.
+pub fn is_busy() -> bool {
+    hook::DRAGGING.load(Ordering::SeqCst) || STATE.try_lock().is_err()
 }
 
 fn cursor_over(hwnd: HWND) -> bool {
