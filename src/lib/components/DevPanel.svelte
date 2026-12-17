@@ -71,7 +71,7 @@
     padding: 10px 12px;
     border: 1px dashed var(--line);
     border-radius: 10px;
-    background: #10292b;
+    background: var(--menu);
     font-size: 12px;
   }
 

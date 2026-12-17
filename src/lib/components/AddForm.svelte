@@ -128,13 +128,13 @@
     padding: 0 10px;
     border: 1px solid var(--line);
     border-radius: 10px;
-    background: rgb(9 27 29 / 0.72);
+    background: rgb(6 12 20 / 0.55);
   }
 
   form.expanded {
     padding-bottom: 10px;
     border-color: rgb(255 207 130 / 0.55);
-    background: rgb(9 27 29 / 0.9);
+    background: rgb(6 12 20 / 0.78);
   }
 
   .line {

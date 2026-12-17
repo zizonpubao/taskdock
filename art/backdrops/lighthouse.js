@@ -54,7 +54,7 @@ run({
     { name: 'sea', paint(ctx) {
       const L = ctx.layers[layer('play')], D = [...SEA].reverse();
       L.brush({ z: 0.6, occ: 0, emis: 0, mat: UNLIT });
-      softField(L, 0, HZ, W, H - HZ, D, { from: 1.2, to: 13.4, curve: 0.42, amp: 1, cell: [120, 14], seam: 2, warp: 4, seed: 9 });
+      softField(L, 0, HZ, W, H - HZ, D, { from: 1.2, to: 13.4, curve: 0.42, amp: 0.8, cell: [120, 14], seam: 2, warp: 4, seed: 9 });
       L.brush({ ztest: false });
       L.hline(0, W - 1, HZ, SEA[8]);
       streakField(L, 0, HZ + 1, W, 62, [SEA[8], SEA[10], SEA[12]], { gap: [2, 7], len: [4, 18], density: 0.13, focus: { x: 74, w: 48, boost: 4 }, seed: 5 });

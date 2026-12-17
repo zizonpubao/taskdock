@@ -174,7 +174,7 @@
     padding: 6px 10px;
     border-radius: 8px;
     font-size: 12px;
-    color: #a9cdbc;
+    color: var(--soft);
   }
 
   .fold:hover {

@@ -44,10 +44,10 @@ run({
       // aurora: two hanging ribbons, bright at the hem, in flat levels
       for (const [cy, amp, s, len] of [[25, 5, 5, 15], [32, 4, 9, 10]]) for (let x = 0; x < W; x++) {
         const hem = cy + amp * Math.sin(x / 31 + s) + 3 * Math.sin(x / 13 + s * 2), on = valueNoise(x / 26, s, 31);
-        if (on < 0.4) continue;
-        const l = len * (0.5 + 0.9 * valueNoise(x / 3.2, s, 33)) * Math.min(1, (on - 0.4) * 4);
+        if (on < 0.5) continue;
+        const l = len * (0.6 + 0.6 * valueNoise(x / 7, s, 33)) * Math.min(1, (on - 0.5) * 5);
         for (let k = 0; k < l; k++) {
-          const v = (1 - k / l) * 3.2 * Math.min(1, 0.45 + on * 0.6), i = ditherStep(x, Math.round(hem) - k, Math.min(3, v), { width: 0.5 });
+          const v = (1 - k / l) * 2.5 * Math.min(1, 0.3 + on * 0.6), i = ditherStep(x, Math.round(hem) - k, Math.min(3, v), { width: 0.5 });
           if (v > 0.35) L.put(x, Math.round(hem) - k, AUR[Math.max(0, Math.min(2, i))]);
         }
       }
@@ -80,14 +80,15 @@ run({
     { name: 'snow', paint(ctx) {
       const L = ctx.layers[layer('play')], D = [...SNOW].reverse();
       L.brush({ z: 0.6, occ: 0, emis: 0, mat: UNLIT });
-      softField(L, 0, 60, W, H - 60, D, { from: 1.6, to: 12.6, curve: 0.5, amp: 1.5, cell: [120, 20], seam: 2, warp: 8, seed: 5, mask: (x, y) => y >= groundY(x) });
+      softField(L, 0, 60, W, H - 60, D, { from: 1.8, to: 12.6, curve: 0.4, amp: 0.8, cell: [120, 20], seam: 2, warp: 8, seed: 5, mask: (x, y) => y >= groundY(x) });
       L.brush({ ztest: false });
       for (let x = 0; x < W; x++) L.put(x, Math.ceil(groundY(x)), SNOW[12]);
       streakField(L, 0, 120, W, H - 120, [SNOW[3], SNOW[4]], { gap: [10, 20], len: [12, 40], density: 0.1, seed: 22 });
       // window light on the snow, in flat steps with a broken edge
-      for (const [cx, w] of [[143, 13], [165, 11]]) for (let y = 88; y < 112; y++) for (let x = cx - 26; x < cx + 26; x++) {
-        const t = (y - 88) / 22, half = w * (0.5 + 0.75 * t), d = Math.abs(x - cx - 2 * t) / half + t * 0.75 + 0.25 * (valueNoise(x / 4, y / 1.6, 4) - 0.5);
-        if (d < 1.15) L.put(x, y, AMBER[d < 0.42 ? 3 : d < 0.72 ? 2 : d < 0.95 ? 1 : 0]);
+      for (let y = 88; y < 122; y++) for (let x = 104; x < 204; x++) {
+        const t = (y - 88) / 20, one = (cx, w) => Math.abs(x - cx) / (w * (0.75 + 1.1 * t));
+        const d = Math.min(one(142, 9), one(166, 9)) * 0.62 + t * 0.72 + 0.3 * (valueNoise(x / 5, y / 1.6, 4) - 0.5);
+        if (d < 1.05) L.put(x, y, AMBER[d < 0.3 ? 3 : d < 0.55 ? 2 : d < 0.82 ? 1 : 0]);
       }
       // a track of footprints from the door
       for (let i = 0; i < 15; i++) { const y = 91 + i * (2 + i * 0.22), x = 154 - i * 1.5 - i * i * 0.16 + (i % 2 ? 2 : -1); L.hline(Math.round(x), Math.round(x) + 1, Math.round(y), i < 7 ? SNOW[5] : SNOW[2]); }

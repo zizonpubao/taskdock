@@ -49,7 +49,7 @@
   p {
     margin: 0;
     line-height: 1.55;
-    color: #b9d6c8;
+    color: var(--soft);
   }
 
   button {

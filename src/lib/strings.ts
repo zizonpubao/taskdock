@@ -37,6 +37,17 @@ export const ko = {
     retry: "다시 시도",
   },
 
+  backdrop: {
+    title: "배경",
+    names: {
+      dock: "숲 호수 선착장",
+      cabin: "눈 덮인 산장",
+      lighthouse: "노을 등대",
+      city: "밤 도시 옥상",
+      plain: "그림 없음",
+    },
+  },
+
   // 추가
   add: {
     title: "할 일 추가",

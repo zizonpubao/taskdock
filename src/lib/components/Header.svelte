@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
+  import { BACKDROPS, backdrop } from "$lib/backdrops.svelte";
   import { ko } from "$lib/strings";
   import { store } from "$lib/tasks.svelte";
 
@@ -95,6 +96,21 @@
     </div>
   {:else if openMenu === "more"}
     <div class="menu right" role="menu">
+      <div class="backdrops" role="group" aria-label={ko.backdrop.title}>
+        <p>{ko.backdrop.title}: {ko.backdrop.names[backdrop.current.id]}</p>
+        {#each BACKDROPS as b (b.id)}
+          <button
+            class="swatch"
+            role="menuitemradio"
+            aria-checked={b.id === backdrop.current.id}
+            aria-label={ko.backdrop.names[b.id]}
+            title={ko.backdrop.names[b.id]}
+            style:background-color={b.base}
+            style:background-image={b.src && `url(${b.src})`}
+            onclick={() => backdrop.select(b.id)}
+          ></button>
+        {/each}
+      </div>
       {#if ondev}
         <button
           role="menuitem"
@@ -152,7 +168,7 @@
   p {
     margin: 0;
     font-size: 12px;
-    color: #b9d6c8;
+    color: var(--soft);
   }
 
   .list,
@@ -198,7 +214,7 @@
     overflow-y: auto;
     border: 1px solid var(--line);
     border-radius: 10px;
-    background: #10292b;
+    background: var(--menu);
     box-shadow: 0 8px 20px rgb(0 0 0 / 0.45);
   }
 
@@ -222,6 +238,34 @@
 
   .menu button:hover {
     background: rgb(255 255 255 / 0.12);
+  }
+
+  .backdrops {
+    display: grid;
+    grid-template-columns: repeat(5, 40px);
+    gap: 6px;
+    margin-bottom: 4px;
+    padding: 6px 6px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .backdrops p {
+    grid-column: 1 / -1;
+  }
+
+  /* 그림의 위쪽 풍경만 작게 보여 준다. */
+  .menu .swatch {
+    height: 40px;
+    padding: 0;
+    border: 1px solid var(--line);
+    background-position: 50% 4%;
+    background-size: 90px;
+    image-rendering: pixelated;
+  }
+
+  .menu .swatch[aria-checked="true"] {
+    border-color: var(--lamp);
+    box-shadow: 0 0 0 1px var(--lamp);
   }
 
   .mark {

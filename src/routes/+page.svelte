@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { auth as authApi, on } from "$lib/api.svelte";
+  import { backdrop } from "$lib/backdrops.svelte";
   import Backdrop from "$lib/components/Backdrop.svelte";
   import Header from "$lib/components/Header.svelte";
   import SignIn from "$lib/components/SignIn.svelte";
@@ -58,7 +59,7 @@
 
 <svelte:window oncontextmenu={contextMenu} />
 
-<main>
+<main style:--menu={backdrop.current.menu} style:--tint={backdrop.current.tint}>
   <Backdrop bind:sceneHeight />
   <div class="scene" style:height="{sceneHeight}px" data-tauri-drag-region title={ko.dragHint}>
     {#if signedIn}
@@ -100,7 +101,7 @@
   :global(body) {
     font-family: "Segoe UI", "Malgun Gothic", sans-serif;
     font-size: 14px;
-    color: #eef5ef;
+    color: #f1f4f3;
     user-select: none;
     cursor: default;
   }
@@ -126,9 +127,10 @@
   main {
     --lamp: #ffcf82;
     --late: #ff9f82;
-    --muted: #a3bfb3;
+    --soft: color-mix(in srgb, var(--tint), white 35%);
+    --muted: color-mix(in srgb, var(--tint), white 12%);
+    --done: color-mix(in srgb, var(--tint), black 22%);
     --line: rgb(255 255 255 / 0.22);
-    --backdrop-opacity: 0.94;
 
     position: relative;
     isolation: isolate;

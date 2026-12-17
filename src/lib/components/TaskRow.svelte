@@ -78,7 +78,7 @@
     place-items: center;
     width: 12px;
     height: 12px;
-    border: 2px solid #9cc3b0;
+    border: 2px solid var(--tint);
     clip-path: polygon(
       2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px,
       100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%,
@@ -92,9 +92,9 @@
   }
 
   .completed .box span {
-    border-color: #6ea389;
-    background: #6ea389;
-    color: #0b1b1c;
+    border-color: var(--done);
+    background: var(--done);
+    color: #0b1218;
   }
 
   .body {
@@ -137,7 +137,7 @@
 
   .due {
     font-size: 12px;
-    color: #a9cdbc;
+    color: var(--soft);
   }
 
   .due.today {
