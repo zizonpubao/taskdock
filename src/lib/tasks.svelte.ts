@@ -5,7 +5,7 @@
 // 그래서 실패하면 겹친 것만 걷어내면 되고, 저장 중에 새로고침이 끼어도 화면이 되돌아가 보이지 않는다.
 import { logUi, tasks as api } from "./api.svelte";
 import { toError } from "./errors";
-import type { GoogleError, NewTask, Task, TaskChanges, TaskList } from "./types";
+import type { Assigned, GoogleError, NewTask, Task, TaskChanges, TaskList } from "./types";
 
 /**
  * 아직 서버에 저장되지 않은 새 할 일. error가 있으면 실패해서 목록에서 빠진 상태.
@@ -588,6 +588,12 @@ class TaskStore {
   /** 같이 지워질 하위 할 일의 수. 완료된 것도 센다. */
   childCount(id: string): number {
     return this.#live.filter((t) => t.parent === id).length;
+  }
+
+  /** 이 할 일을 지우면 배정한 쪽에서도 지워질 것이 있는지 (같이 지워질 하위까지). */
+  assignedIn(task: Task): Assigned | null {
+    if (task.assigned) return task.assigned;
+    return this.#live.find((t) => t.parent === task.id && t.assigned)?.assigned ?? null;
   }
 
   /** 화면에서 바로 지우고, 되돌릴 시간이 지나면 서버에 보낸다. */

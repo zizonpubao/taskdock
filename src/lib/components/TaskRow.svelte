@@ -44,6 +44,7 @@
       {#if task.notes}
         <button class="notes" class:open={openNotes} onclick={() => (openNotes = !openNotes)}>{task.notes}</button>
       {/if}
+      {#if saved?.assigned}<p class="from">{ko.edit.assigned[saved.assigned]}</p>{/if}
       {#if task.due && !completed}
         {@const label = dueLabel(task.due, today)}
         <p class="due" class:late class:today={task.due === today}>
@@ -149,6 +150,11 @@
 
   .notes.open {
     display: block;
+  }
+
+  .from {
+    font-size: 12px;
+    color: var(--muted);
   }
 
   .due {

@@ -22,6 +22,7 @@ const make = (title: string, o: Partial<Task> = {}): Task => ({
   updated: stamp(),
   hidden: false,
   deleted: false,
+  assigned: null,
   ...o,
 });
 const done = (title: string, daysAgo: number): Task =>
@@ -50,7 +51,7 @@ const data: Record<string, Task[]> = {
     done("자전거 바퀴에 바람 넣기", 2),
     done("엄마 생신 선물 고르기", 5),
   ],
-  work: [make("주간 보고 초안", { due: today }), make("회의실 예약"), done("견적서 보내기", 1)],
+  work: [make("주간 보고 초안", { due: today }), make("회의실 예약"), make("회의록 검토", { assigned: "document" }), done("견적서 보내기", 1)],
   read: [],
 };
 

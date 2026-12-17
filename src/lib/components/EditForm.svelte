@@ -13,6 +13,9 @@
   let titleInput = $state<HTMLInputElement>();
   const id = $derived(task.id);
   const children = $derived(store.childCount(id));
+  const assigned = $derived(store.assignedIn(task));
+  // 배정된 할 일은 지우면 남의 문서에서도 사라지므로 한 번 더 눌러야 지운다.
+  let confirmRemove = $state(false);
   const noTitle = $derived(!editor.title.trim() && editor.base.title.trim() !== "");
 
   onMount(() => {
@@ -43,6 +46,11 @@
     if (!noTitle) store.saveEditor(id);
   }
 
+  function remove() {
+    if (assigned && !confirmRemove) confirmRemove = true;
+    else store.remove(task);
+  }
+
   const keepFocus = (e: MouseEvent) => e.preventDefault();
 </script>
 
@@ -59,14 +67,18 @@
     bind:titleInput
     {today}
     titleLabel={ko.edit.title}
+    withNotes={task.assigned !== "document"}
   />
   {#if editor.gone || editor.conflict}
     <p class="warn" role="status">{editor.gone ? ko.edit.gone : ko.edit.changed}</p>
   {/if}
+  {#if confirmRemove && assigned && !editor.gone}
+    <p class="warn" role="alert">{ko.edit.assignedWarning[assigned]}</p>
+  {/if}
   <div class="actions">
     {#if !editor.gone}
-      <button type="button" class="remove" onmousedown={keepFocus} onclick={() => store.remove(task)}>
-        {children ? ko.edit.removeWith(children) : ko.edit.remove}
+      <button type="button" class="remove" onmousedown={keepFocus} onclick={remove}>
+        {confirmRemove && assigned ? ko.edit.removeAssigned : children ? ko.edit.removeWith(children) : ko.edit.remove}
       </button>
     {/if}
     <span></span>
