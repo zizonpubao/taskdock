@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
   import { BACKDROPS, backdrop } from "$lib/backdrops.svelte";
+  import { dateString, dueLabel } from "$lib/dates";
   import { ko } from "$lib/strings";
   import { store } from "$lib/tasks.svelte";
 
@@ -14,6 +15,15 @@
   let confirmLogout = $state(false);
   let root: HTMLElement;
   let leaveTimer: ReturnType<typeof setTimeout> | undefined;
+
+  // 자동 새로고침이 한동안 안 되고 있으면 언제 내용인지만 조용히 알린다.
+  const stale = $derived.by(() => {
+    if (!store.staleSince) return "";
+    const at = new Date(store.staleSince);
+    const time = at.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
+    const day = dateString(at);
+    return ko.tasks.stale(day === today ? time : `${dueLabel(day, today)} ${time}`);
+  });
 
   function show(menu: "lists" | "more") {
     openMenu = openMenu === menu ? null : menu;
@@ -60,7 +70,10 @@
       {#if store.lists.length}<Icon name="chevron" size={9} />{/if}
     </button>
     {#if store.ready}
-      <p data-tauri-drag-region>{ko.tasks.count(store.openCount, store.dueCount(today))}</p>
+      <p data-tauri-drag-region>
+        {ko.tasks.count(store.openCount, store.dueCount(today))}
+        {#if stale}<span class="stale" title={ko.tasks.staleHint}>· {stale}</span>{/if}
+      </p>
     {/if}
   </div>
 
@@ -169,6 +182,10 @@
     margin: 0;
     font-size: 12px;
     color: var(--soft);
+  }
+
+  .stale {
+    color: var(--lamp);
   }
 
   .list,

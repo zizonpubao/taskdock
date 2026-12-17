@@ -2,8 +2,10 @@
   // 개발 빌드에서만 불러온다 (+page.svelte). 1·2단계 검증용 조작을 여기로 옮겨 두었다.
   import { onMount } from "svelte";
   import { auth, desktop, devFlags, on } from "$lib/api.svelte";
+  import { demoPhoneEdit, isTauri } from "$lib/demo";
   import { errorText, toError } from "$lib/errors";
   import { ko } from "$lib/strings";
+  import { store } from "$lib/tasks.svelte";
   import type { PinMethod, PinStatus } from "$lib/types";
 
   let { onclose, onreload }: { onclose: () => void; onreload: () => void } = $props();
@@ -26,6 +28,13 @@
       note = errorText(toError(e));
     }
   }
+  const syncNow = () =>
+    run(async () => {
+      const before = store.fullLoads;
+      const error = await store.sync();
+      if (error) throw error;
+      return store.fullLoads === before ? ko.dev.syncSame : ko.dev.syncChanged;
+    });
   const verify = () => run(async () => ko.dev.verifyOk((await auth.verify()).task_lists));
   const tamper = (mode: "expire" | "corrupt") =>
     run(async () => {
@@ -41,6 +50,12 @@
   </div>
   <label><input type="checkbox" bind:checked={devFlags.demo} onchange={onreload} /> {ko.dev.demo}</label>
   <label><input type="checkbox" bind:checked={devFlags.failWrites} /> {ko.dev.failWrites}</label>
+  <label><input type="checkbox" bind:checked={devFlags.loseReply} /> {ko.dev.loseReply}</label>
+  <label><input type="checkbox" bind:checked={devFlags.offline} /> {ko.dev.offline}</label>
+  <div class="row">
+    <button onclick={syncNow}>{ko.dev.syncNow}</button>
+    {#if devFlags.demo || !isTauri}<button onclick={demoPhoneEdit}>{ko.dev.phoneEdit}</button>{/if}
+  </div>
   <h3>{ko.dev.pin}</h3>
   <div class="row">
     {#each methods as m (m)}
