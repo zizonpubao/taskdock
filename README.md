@@ -19,7 +19,7 @@
 
 </div>
 
-> 🚧 **개발 중입니다.** 바탕화면 고정, 로그인, 할 일 조회·추가·완료, 위젯 화면, 자동 동기화까지 끝났고, 창 위치 기억·트레이·자동 실행(6단계)을 만들 차례입니다.
+> 🚧 **개발 중입니다.** 바탕화면 고정, 로그인, 할 일 조회·추가·완료, 위젯 화면, 자동 동기화, 창 위치 기억·트레이·자동 실행까지 끝났고, 캘린더 위젯 옆에 자동으로 붙는 기능(6b단계)을 만들 차례입니다.
 > 아직 설치 파일은 없습니다. 진행 상황은 아래 [로드맵](#-로드맵)에 있습니다.
 
 <div align="center">
@@ -86,7 +86,7 @@ flowchart LR
 | 4 | 할 일 조회 · 추가 · 완료 | ✅ | 목록 선택, 추가(마감일은 날짜만), 체크 · 체크 취소 |
 | 5 | 위젯 화면 | ✅ | 캘린더 위젯과 어울리는 반투명 카드, 완료 항목은 접어서 표시, 즉시 반영 + 실패 시 되돌리기, 도트 배경 고르기 |
 | 6 | 동기화 | ✅ | 폰에서 바꾼 내용이 2분 안팎에 저절로 반영, 절전 해제 · 네트워크 재연결 시 새로고침, 오프라인이면 조용히 기다렸다 복구 |
-| 7 | 창 · 트레이 | ⬜ | 위치 기억(멀티 모니터 · DPI), 트레이 메뉴, Windows 시작 시 자동 실행 |
+| 7 | 창 · 트레이 | ✅ | 자리 · 높이 기억(모니터가 바뀌면 보이는 곳으로), 항상 위, 트레이 메뉴, Windows 시작 시 자동 실행, 중복 실행 방지 |
 | 8 | 캘린더 도킹 | ⬜ | 캘린더 위젯 창 오른쪽에 자동으로 붙고 따라 움직임 (켜고 끄기) |
 
 ### 🎨 배경 고르기
@@ -98,6 +98,12 @@ flowchart LR
 </div>
 
 그림은 [pixelcore](https://github.com/xikhar/pixelcore)(MIT)로 미리 그려 둔 PNG입니다. 앱에는 그리는 엔진이 들어가지 않아서 움직이는 배경처럼 GPU를 계속 쓰지 않습니다. 원본은 [art/backdrops](art/backdrops/README.md)에 있습니다.
+
+### 🗂 자리와 트레이
+
+- 위젯은 풍경이나 머리글을 잡고 끌어 옮기고, 카드 **아래쪽 가장자리**를 끌면 높이가 바뀝니다. 다음에 켜도 그 자리, 그 높이로 뜹니다
+- 놓아 둔 모니터가 없어지면 주 모니터의 보이는 곳으로 옮겼다가, 다시 연결하면 원래 자리로 돌아갑니다
+- 작업 표시줄 오른쪽의 TaskDock 아이콘을 **왼쪽 클릭**하면 위젯이 잠깐 다른 창 앞으로 나오고, **오른쪽 클릭**하면 메뉴(숨기기 · 항상 위 · 자동 실행 · 종료)가 나옵니다
 
 ### 📌 바탕화면에 붙는 방식
 
@@ -157,14 +163,16 @@ sequenceDiagram
 ```mermaid
 flowchart TD
     UI["src/ 위젯 화면<br/>(SvelteKit · Svelte 5)"] -->|"invoke(명령)"| CMD["src-tauri/src/lib.rs<br/>명령 등록"]
-    CMD --> DESK["desktop/<br/>바탕화면 고정 · 입력 모드"]
+    CMD --> WID["widget.rs · tray.rs<br/>자리 · 항상 위 · 트레이 · 자동 실행"]
+    WID --> DESK["desktop/<br/>바탕화면 고정 · z-order · 입력 모드"]
+    WID --> SET[("settings.json<br/>(AppData)")]
     CMD --> GOO["google/<br/>공통: config · auth · loopback · http · store"]
     GOO --> TASKS["google/tasks.rs<br/>Tasks API"]
     GOO -.->|"나중에"| CAL["google/calendar.rs"]
     DESK -->|"Win32"| SHELL[("Windows 바탕화면<br/>Progman · WorkerW · SysListView32")]
     GOO -->|"refresh token"| KEY[("자격 증명 관리자")]
     TASKS -->|"HTTPS"| API[("Google Tasks API")]
-    CMD -->|"auth-status · desktop-status · power 이벤트"| UI
+    CMD -->|"auth-status · desktop-status · power · widget-state 이벤트"| UI
 ```
 
 ## 📁 프로젝트 구조
@@ -184,8 +192,12 @@ taskdock/
 │   ├── src/
 │   │   ├── desktop/          # 바탕화면 고정 (owner · parent · bottom), 탐색기 재시작 감시
 │   │   ├── google/           # OAuth · 토큰 갱신 · 자격 증명 저장 · Tasks API
+│   │   ├── widget.rs         # 보이기 · 항상 위 · 자리 · 자동 실행
+│   │   ├── placement.rs      # 자리 계산 (모니터 · 배율)
+│   │   ├── settings.rs       # 설정 파일
+│   │   ├── tray.rs           # 트레이 아이콘과 메뉴
 │   │   ├── power.rs          # 화면 켜짐 · 절전 해제 알림
-│   │   ├── strings.rs        # Rust 쪽 문구 (로그인 완료 페이지)
+│   │   ├── strings.rs        # Rust 쪽 문구 (트레이 메뉴 · 로그인 완료 페이지)
 │   │   └── lib.rs            # 앱 시작 · 명령 등록
 │   ├── build.rs              # .env의 OAuth 클라이언트 값을 빌드 때 포함
 │   └── tauri.conf.json
@@ -231,7 +243,7 @@ npm run tauri build                                    # 설치 파일 (NSIS)
 | 3. Tasks API | 목록 · 할 일 조회, 추가, 완료/취소 | ✅ |
 | 4. UI | 캘린더 위젯과 어울리는 화면, 즉시 반영 + 실패 시 되돌리기, 배경 고르기 | ✅ |
 | 5. 동기화 | 주기 동기화, 절전 해제 · 재연결 시 새로고침 | ✅ |
-| 6. 창 · 트레이 | 위치 기억, 트레이, 자동 실행, 중복 실행 방지 | ⬜ |
+| 6. 창 · 트레이 | 자리 · 높이 기억, 항상 위, 트레이, 자동 실행, 중복 실행 방지 | ✅ |
 | 6b. 캘린더 도킹 | 캘린더 위젯 오른쪽에 자동으로 붙기 (옵션) | ⬜ |
 | 7. 직접 써 보기 | 1~2주 사용, 불편 사항 정리 | ⬜ |
 | 8. 배포 준비 | 설치 파일, 자동 업데이트, 코드 서명, Win10 테스트, OAuth 심사 | ⬜ |

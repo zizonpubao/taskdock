@@ -2,6 +2,7 @@
 //!
 //! 방식은 ① owner → ② parent → ③ bottom 순서로 시도하고, 앞의 방식이 실패하면 다음으로 넘어간다.
 //! 탐색기가 다시 뜨면(`TaskbarCreated`) 또는 바탕화면 창 구조가 바뀌면 다시 붙인다.
+//! "항상 위"는 ① owner 연결을 유지한 채 z-order만 맨 위로 올린 상태다. ②·③은 맨 위에 둘 수 없어 쓰지 않는다.
 //! 시험 결과와 선택 이유는 docs/ROADMAP.md 1단계 메모 참고.
 
 mod hook;
@@ -10,12 +11,16 @@ mod shell;
 
 use std::sync::atomic::Ordering;
 use std::sync::{Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, WebviewWindow};
-use windows::Win32::Foundation::HWND;
-use windows::Win32::UI::WindowsAndMessaging::IsWindow;
+use windows::Win32::Foundation::{HWND, POINT, RECT};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetCursorPos, GetWindowRect, IsWindow, IsWindowVisible, SW_HIDE, SW_SHOWNOACTIVATE, ShowWindow,
+};
+
+use crate::placement::Rect;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -38,6 +43,9 @@ impl PinMethod {
         }
     }
 }
+
+/// 트레이에서 부르면 이 시간 동안 다른 창 위에 보여 준다. 마우스가 위젯 위에 있으면 더 기다린다.
+const PEEK: Duration = Duration::from_secs(4);
 
 const ORDER: [PinMethod; 3] = [PinMethod::Owner, PinMethod::Parent, PinMethod::Bottom];
 
@@ -63,6 +71,12 @@ struct State {
     desk_key: Option<(isize, isize)>,
     layout: Option<&'static str>,
     failures: Vec<String>,
+    on_top: bool,
+    /// 잠깐 앞으로 나와 있는 중이면 다시 내려갈 시각.
+    peek_until: Option<Instant>,
+    /// 마지막으로 본 `hook::DISPLAY_CHANGES`. 바뀐 뒤 한 번 더 확인해 조용해지면 자리를 다시 맞춘다.
+    display_seen: u32,
+    display_pending: bool,
 }
 
 impl State {
@@ -87,15 +101,24 @@ static APP: OnceLock<AppHandle> = OnceLock::new();
 pub const STATUS_EVENT: &str = "desktop-status";
 
 /// 메인 스레드에서 한 번 호출한다.
-pub fn init(app: &AppHandle, window: &WebviewWindow) -> Result<(), String> {
+pub fn init(app: &AppHandle, window: &WebviewWindow, on_top: bool) -> Result<(), String> {
     let hwnd = window.hwnd().map_err(|e| e.to_string())?;
     let _ = APP.set(app.clone());
 
-    hook::install(hwnd, || {
+    let on_shell_restart = || {
         // 탐색기가 막 다시 뜬 순간에는 바탕화면 창이 아직 없을 수 있다. 감시 루프도 계속 확인한다.
         eprintln!("[desktop] TaskbarCreated: explorer restarted");
         schedule_tick();
-    });
+    };
+    let on_dragged = || {
+        // 창 프로시저 안이므로 저장은 빠져나간 뒤에 한다.
+        std::thread::spawn(|| {
+            if let Some(app) = APP.get() {
+                let _ = app.run_on_main_thread(|| crate::widget::remember_position(app));
+            }
+        });
+    };
+    hook::install(hwnd, on_shell_restart, on_dragged);
     hook::refresh_exstyle(hwnd);
 
     let requested = std::env::var("TASKDOCK_PIN")
@@ -109,6 +132,10 @@ pub fn init(app: &AppHandle, window: &WebviewWindow) -> Result<(), String> {
         desk_key: None,
         layout: None,
         failures: Vec::new(),
+        on_top,
+        peek_until: None,
+        display_seen: hook::DISPLAY_CHANGES.load(Ordering::SeqCst),
+        display_pending: false,
     };
     repin(&mut st);
     *STATE.lock().unwrap() = Some(st);
@@ -128,7 +155,7 @@ fn schedule_tick() {
     }
 }
 
-/// 바탕화면 창이 바뀌었거나 붙어 있던 창이 사라졌으면 다시 붙인다.
+/// 1초마다: 바탕화면 창이 바뀌었으면 다시 붙이고, 잠깐 올린 위젯을 내리고, 모니터가 바뀌었으면 자리를 맞춘다.
 fn tick() {
     let Ok(mut guard) = STATE.try_lock() else {
         return;
@@ -152,6 +179,32 @@ fn tick() {
         repin(st);
         emit(st);
     }
+
+    if st.peek_until.is_some_and(|t| Instant::now() >= t)
+        && !hook::INPUT_MODE.load(Ordering::SeqCst)
+        && !cursor_over(st.hwnd())
+    {
+        end_peek(st);
+    }
+
+    let changes = hook::DISPLAY_CHANGES.load(Ordering::SeqCst);
+    if changes != st.display_seen {
+        st.display_seen = changes;
+        st.display_pending = true;
+    } else if std::mem::take(&mut st.display_pending) {
+        drop(guard);
+        eprintln!("[desktop] display changed");
+        if let Some(app) = APP.get() {
+            crate::widget::restore_position(app);
+        }
+    }
+}
+
+fn cursor_over(hwnd: HWND) -> bool {
+    let (mut p, mut rc) = (POINT::default(), RECT::default());
+    let read = unsafe { GetCursorPos(&mut p).is_ok() && GetWindowRect(hwnd, &mut rc).is_ok() };
+    read && (rc.left..rc.right).contains(&p.x)
+        && (rc.top..rc.bottom).contains(&p.y)
 }
 
 fn repin(st: &mut State) {
@@ -170,7 +223,9 @@ fn repin(st: &mut State) {
         .requested
         .and_then(|r| ORDER.iter().position(|m| *m == r))
         .unwrap_or(0);
-    for &m in &ORDER[start..] {
+    // 항상 위일 때 ①이 안 되면 고정 없이 맨 위에만 둔다.
+    let methods = if st.on_top { &ORDER[..1] } else { &ORDER[start..] };
+    for &m in methods {
         match pin::apply(hwnd, m, desk.as_ref()) {
             Ok(target) => {
                 st.active = Some(m);
@@ -181,16 +236,88 @@ fn repin(st: &mut State) {
         }
     }
     hook::refresh_exstyle(hwnd);
+    settle(st);
     eprintln!(
-        "[desktop] layout={:?} active={:?} failures={:?}",
-        st.layout, st.active, st.failures
+        "[desktop] layout={:?} active={:?} on_top={} failures={:?}",
+        st.layout, st.active, st.on_top, st.failures
     );
+}
+
+/// 지금 상태에 맞는 z-order로 둔다.
+fn settle(st: &State) {
+    let raised = st.on_top || st.peek_until.is_some();
+    hook::BOTTOM_MODE.store(
+        st.active == Some(PinMethod::Bottom) && !raised,
+        Ordering::SeqCst,
+    );
+    match st.active {
+        Some(PinMethod::Parent) => {} // 바탕화면의 자식이라 다른 창과 순서를 다투지 않는다.
+        _ if raised => pin::push_top(st.hwnd()),
+        _ => pin::push_bottom(st.hwnd()),
+    }
+}
+
+fn end_peek(st: &mut State) {
+    if st.peek_until.take().is_some() {
+        settle(st);
+    }
 }
 
 fn emit(st: &State) {
     if let Some(app) = APP.get() {
         let _ = app.emit(STATUS_EVENT, st.status());
     }
+}
+
+// ---- 창 조작 (메인 스레드에서 부른다) ----
+
+fn with_state<T>(f: impl FnOnce(&mut State) -> T) -> Option<T> {
+    STATE.lock().unwrap().as_mut().map(f)
+}
+
+pub fn set_on_top(on: bool) {
+    with_state(|st| {
+        st.on_top = on;
+        st.peek_until = None;
+        repin(st);
+        emit(st);
+    });
+}
+
+/// 포커스를 뺏지 않고 잠깐 다른 창 위로 올린다.
+pub fn peek() {
+    with_state(|st| {
+        st.peek_until = Some(Instant::now() + PEEK);
+        settle(st);
+    });
+}
+
+/// tao는 보이기를 할 때 창을 활성화하므로 직접 부른다.
+pub fn set_visible(visible: bool) {
+    with_state(|st| {
+        if !visible {
+            end_peek(st);
+        }
+        let cmd = if visible { SW_SHOWNOACTIVATE } else { SW_HIDE };
+        let _ = unsafe { ShowWindow(st.hwnd(), cmd) };
+    });
+}
+
+pub fn is_visible() -> bool {
+    with_state(|st| unsafe { IsWindowVisible(st.hwnd()) }.as_bool()).unwrap_or(false)
+}
+
+/// 화면 픽셀 기준 창 위치와 크기.
+pub fn window_rect() -> Option<Rect> {
+    with_state(|st| {
+        let mut rc = RECT::default();
+        unsafe { GetWindowRect(st.hwnd(), &mut rc) }.ok()?;
+        Some(Rect::new(rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top))
+    })?
+}
+
+pub fn move_to(rect: Rect) {
+    with_state(|st| pin::move_to(st.hwnd(), rect));
 }
 
 // ---- 명령 (동기 명령은 메인 스레드에서 실행됨) ----
@@ -215,16 +342,14 @@ pub fn desktop_set_method(method: Option<PinMethod>) -> Option<PinStatus> {
 pub fn desktop_input_mode(window: WebviewWindow, active: bool) {
     let guard = STATE.lock().unwrap();
     let Some(st) = guard.as_ref() else { return };
-    let hwnd = st.hwnd();
-    let method = st.active;
-    drop(guard);
 
     hook::INPUT_MODE.store(active, Ordering::SeqCst);
-    hook::refresh_exstyle(hwnd);
+    hook::refresh_exstyle(st.hwnd());
     if active {
+        drop(guard);
         let _ = window.set_focus();
-    } else if matches!(method, Some(PinMethod::Owner | PinMethod::Bottom)) {
-        // 입력하느라 활성화되면서 다른 앱 창 위로 올라왔으니 다시 바탕화면 바로 위로 내린다.
-        pin::push_bottom(hwnd);
+    } else {
+        // 입력하느라 활성화되면서 다른 앱 창 위로 올라왔으니 원래 순서로 되돌린다.
+        settle(st);
     }
 }

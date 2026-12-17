@@ -31,10 +31,18 @@
   onMount(() => {
     const ro = new ResizeObserver(fit);
     ro.observe(host);
-    window.addEventListener("resize", fit); // 배율이 다른 모니터로 옮길 때도 온다
+    // 배율이 다른 모니터로 옮기면 CSS 크기는 그대로라 크기 변경 신호가 오지 않을 수 있다. 배율 자체를 지켜본다.
+    let scale: MediaQueryList;
+    const watchScale = () => {
+      scale?.removeEventListener("change", watchScale);
+      scale = matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+      scale.addEventListener("change", watchScale);
+      fit();
+    };
+    watchScale();
     return () => {
       ro.disconnect();
-      window.removeEventListener("resize", fit);
+      scale.removeEventListener("change", watchScale);
     };
   });
 </script>

@@ -3,7 +3,9 @@
   import { BACKDROPS, backdrop } from "$lib/backdrops.svelte";
   import { dateString, dueLabel } from "$lib/dates";
   import { ko } from "$lib/strings";
+  import { widget as widgetApi } from "$lib/api.svelte";
   import { store } from "$lib/tasks.svelte";
+  import type { WidgetState } from "$lib/types";
 
   let {
     today,
@@ -13,6 +15,7 @@
 
   let openMenu = $state<"lists" | "more" | null>(null);
   let confirmLogout = $state(false);
+  let widget = $state.raw<WidgetState | null>(null);
   let root: HTMLElement;
   let leaveTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -28,12 +31,30 @@
   function show(menu: "lists" | "more") {
     openMenu = openMenu === menu ? null : menu;
     confirmLogout = false;
+    // 트레이나 작업 관리자에서 바뀌었을 수 있으므로 열 때마다 읽는다.
+    if (openMenu === "more") void readWidget();
   }
+  const readWidget = async () => (widget = await widgetApi.state());
   const close = () => (openMenu = null);
 
   function pick(id: string) {
     store.select(id);
     close();
+  }
+
+  async function toggleOnTop() {
+    await widgetApi.setOnTop(!widget?.always_on_top);
+    await readWidget();
+  }
+
+  async function toggleAutostart() {
+    await widgetApi.setAutostart(!widget?.autostart);
+    await readWidget();
+  }
+
+  function hide() {
+    close();
+    void widgetApi.hide();
   }
 
   function logout() {
@@ -124,8 +145,21 @@
           ></button>
         {/each}
       </div>
+      <button role="menuitemcheckbox" aria-checked={widget?.always_on_top ?? false} onclick={toggleOnTop}>
+        <span class="mark">{#if widget?.always_on_top}<Icon name="check" size={12} />{/if}</span>
+        {ko.widget.onTop}
+      </button>
+      {#if widget?.autostart !== null}
+        <button role="menuitemcheckbox" aria-checked={widget?.autostart ?? false} onclick={toggleAutostart}>
+          <span class="mark">{#if widget?.autostart}<Icon name="check" size={12} />{/if}</span>
+          {ko.widget.autostart}
+        </button>
+      {/if}
+      <button class="plain" role="menuitem" title={ko.widget.hideHint} onclick={hide}>{ko.widget.hide}</button>
+      <hr />
       {#if ondev}
         <button
+          class="plain"
           role="menuitem"
           onclick={() => {
             close();
@@ -133,7 +167,7 @@
           }}>{ko.dev.title}</button
         >
       {/if}
-      <button role="menuitem" class:warn={confirmLogout} onclick={logout}>
+      <button class="plain" role="menuitem" class:warn={confirmLogout} onclick={logout}>
         {confirmLogout ? ko.auth.logoutConfirm : ko.auth.logout}
       </button>
     </div>
@@ -226,7 +260,7 @@
     flex-direction: column;
     min-width: 168px;
     max-width: calc(100% - 20px);
-    max-height: 320px;
+    max-height: 400px;
     padding: 4px;
     overflow-y: auto;
     border: 1px solid var(--line);
@@ -283,6 +317,19 @@
   .menu .swatch[aria-checked="true"] {
     border-color: var(--lamp);
     box-shadow: 0 0 0 1px var(--lamp);
+  }
+
+  /* 체크 표시 자리만큼 들여서 글자 줄을 맞춘다. */
+  .menu .plain {
+    padding-left: 28px;
+  }
+
+  hr {
+    flex: none;
+    width: 100%;
+    margin: 4px 0;
+    border: 0;
+    border-top: 1px solid var(--line);
   }
 
   .mark {

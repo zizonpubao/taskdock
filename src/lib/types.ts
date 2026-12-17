@@ -22,6 +22,9 @@ export type Task = {
 
 export type NewTask = { title: string; notes: string | null; due: string | null };
 
+/** autostart가 null이면 이 빌드에서는 켤 수 없음 (개발 빌드). */
+export type WidgetState = { visible: boolean; always_on_top: boolean; autostart: boolean | null };
+
 export type PinMethod = "owner" | "parent" | "bottom";
 export type PinStatus = {
   requested: PinMethod | null;

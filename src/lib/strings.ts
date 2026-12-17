@@ -2,6 +2,15 @@
 export const ko = {
   appName: "TaskDock",
   dragHint: "끌어서 옮기기",
+  resizeHint: "끌어서 높이 조절",
+
+  // 창 (같은 문구가 트레이 메뉴에도 있다: src-tauri/src/strings.rs)
+  widget: {
+    onTop: "항상 위에 표시",
+    autostart: "Windows 시작 시 자동 실행",
+    hide: "위젯 숨기기",
+    hideHint: "작업 표시줄 오른쪽의 TaskDock 아이콘을 누르면 다시 보입니다.",
+  },
 
   // 로그인 화면
   auth: {

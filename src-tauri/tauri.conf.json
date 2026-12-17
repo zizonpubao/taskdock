@@ -20,7 +20,8 @@
         "transparent": true,
         "shadow": false,
         "skipTaskbar": true,
-        "resizable": false
+        "resizable": false,
+        "focus": false
       }
     ],
     "security": {
