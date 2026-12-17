@@ -4,17 +4,28 @@ import { listen } from "@tauri-apps/api/event";
 import type { AuthStatus, NewTask, PinMethod, PinStatus, Task, TaskList } from "./types";
 
 /** 개발 빌드 전용 스위치 (개발 도구 칸에서 켠다). 배포 빌드에서는 쓰이지 않는다. */
-export const devFlags = $state({ demo: false, failWrites: false });
+export const devFlags = $state({
+  demo: false,
+  failWrites: false,
+  /** 모든 요청이 네트워크 오류가 난다. */
+  offline: false,
+  /** 추가는 서버에 들어가지만 응답을 못 받은 것처럼 된다. */
+  loseReply: false,
+});
 
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   if (import.meta.env.DEV) {
     const { demoCall, isTauri } = await import("./demo");
     const write = cmd === "tasks_add" || cmd === "tasks_set_completed";
-    if (write && devFlags.failWrites) {
+    const send = () =>
+      devFlags.demo || !isTauri ? demoCall<T>(cmd, args ?? {}) : invoke<T>(cmd, args);
+    const lost = cmd === "tasks_add" && devFlags.loseReply;
+    if (lost) await send();
+    if (lost || (write && devFlags.failWrites) || (cmd.startsWith("tasks_") && devFlags.offline)) {
       await new Promise((r) => setTimeout(r, 900));
       throw { code: "network", detail: "dev: forced failure" };
     }
-    if (devFlags.demo || !isTauri) return demoCall<T>(cmd, args ?? {});
+    return send();
   }
   return invoke<T>(cmd, args);
 }
@@ -33,6 +44,15 @@ export const tasks = {
   // 완료 항목은 숨김도 함께 받아야 빠지지 않는다 (폰/웹에서 완료한 항목은 숨김인 경우가 많다).
   list: (listId: string) =>
     call<Task[]>("tasks_list", { listId, showCompleted: true, showHidden: true }),
+  /** since(RFC3339) 이후 바뀐 것만. 지워진 것은 deleted로 온다. */
+  changes: (listId: string, since: string) =>
+    call<Task[]>("tasks_list", {
+      listId,
+      showCompleted: true,
+      showHidden: true,
+      showDeleted: true,
+      updatedMin: since,
+    }),
   add: (listId: string, t: NewTask) => call<Task>("tasks_add", { listId, ...t }),
   setCompleted: (listId: string, taskId: string, completed: boolean) =>
     call<Task>("tasks_set_completed", { listId, taskId, completed }),
@@ -46,7 +66,7 @@ export const desktop = {
 };
 
 /** Rust 이벤트 구독. 돌려준 함수를 부르면 해제된다. */
-export function on<T>(event: "auth-status" | "desktop-status", fn: (payload: T) => void) {
+export function on<T>(event: "auth-status" | "desktop-status" | "power", fn: (payload: T) => void) {
   if (import.meta.env.DEV && !("__TAURI_INTERNALS__" in window)) return () => {};
   const un = listen<T>(event, (e) => fn(e.payload));
   return () => void un.then((f) => f());

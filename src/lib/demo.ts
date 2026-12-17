@@ -7,6 +7,9 @@ export const isTauri = "__TAURI_INTERNALS__" in window;
 
 const today = todayString();
 let seq = 0;
+// 서버 시계처럼 바뀔 때마다 늘어나는 시각.
+let clock = Date.now() - 60_000;
+const stamp = () => new Date((clock = Math.max(clock + 1, Date.now() - 60_000))).toISOString();
 const make = (title: string, o: Partial<Task> = {}): Task => ({
   id: `demo-${++seq}`,
   title,
@@ -16,7 +19,7 @@ const make = (title: string, o: Partial<Task> = {}): Task => ({
   completed_at: null,
   parent: null,
   position: String(seq).padStart(6, "0"),
-  updated: null,
+  updated: stamp(),
   hidden: false,
   deleted: false,
   ...o,
@@ -54,6 +57,19 @@ const data: Record<string, Task[]> = {
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let auth: AuthStatus = { state: "signed_in", configured: true, error: null };
 
+/** 폰에서 추가·수정·완료·삭제를 하나씩 한 것처럼 예시 데이터를 바꾼다. */
+export function demoPhoneEdit() {
+  const open = data.home.filter((t) => !t.completed && !t.deleted && !t.parent);
+  const [edited, finished, removed] = open.slice(-3);
+  if (edited) Object.assign(edited, { title: `${edited.title} (수정)`, updated: stamp() });
+  if (finished) {
+    const now = new Date().toISOString();
+    Object.assign(finished, { completed: true, hidden: true, completed_at: now, updated: stamp() });
+  }
+  if (removed) Object.assign(removed, { deleted: true, updated: stamp() });
+  data.home = [make(`폰에서 추가한 일 ${seq + 1}`), ...data.home];
+}
+
 export async function demoCall<T>(cmd: string, args: Record<string, unknown>): Promise<T> {
   const run = async (): Promise<unknown> => {
     const listId = args.listId as string;
@@ -70,7 +86,13 @@ export async function demoCall<T>(cmd: string, args: Record<string, unknown>): P
         return lists;
       case "tasks_list":
         await wait(350);
-        return structuredClone(data[listId]);
+        return structuredClone(
+          data[listId].filter(
+            (t) =>
+              (args.showDeleted || !t.deleted) &&
+              (!args.updatedMin || t.updated! >= (args.updatedMin as string)),
+          ),
+        );
       case "tasks_add": {
         await wait(700);
         const t = make(args.title as string, {
@@ -85,6 +107,7 @@ export async function demoCall<T>(cmd: string, args: Record<string, unknown>): P
         const t = data[listId].find((x) => x.id === args.taskId)!;
         t.completed = args.completed as boolean;
         t.completed_at = t.completed ? new Date().toISOString() : null;
+        t.updated = stamp();
         return structuredClone(t);
       }
       case "auth_verify":

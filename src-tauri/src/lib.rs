@@ -1,6 +1,8 @@
 #[cfg(windows)]
 mod desktop;
 mod google;
+#[cfg(windows)]
+mod power;
 mod strings;
 
 use tauri::Manager;
@@ -11,6 +13,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             google::init(app.handle());
+            #[cfg(windows)]
+            power::init(app.handle());
             #[cfg(windows)]
             if let Some(window) = app.get_webview_window("main")
                 && let Err(e) = desktop::init(app.handle(), &window)

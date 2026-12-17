@@ -9,6 +9,7 @@
   import { todayString } from "$lib/dates";
   import { toError } from "$lib/errors";
   import { ko } from "$lib/strings";
+  import { startSync } from "$lib/sync";
   import { store } from "$lib/tasks.svelte";
   import type { AuthStatus, GoogleError } from "$lib/types";
 
@@ -31,8 +32,8 @@
   });
 
   $effect(() => {
-    if (signedIn) untrack(() => void store.refresh());
-    else untrack(() => store.reset());
+    if (signedIn) return untrack(startSync);
+    untrack(() => store.reset());
   });
 
   async function authCall(fn: () => Promise<AuthStatus>) {
@@ -44,8 +45,14 @@
     }
   }
 
+  function logout() {
+    store.forget();
+    void authCall(authApi.logout);
+  }
+
   // 개발 도구에서 예시 데이터를 켜고 끌 때.
   function reloadAll() {
+    store.forget();
     store.reset();
     void authCall(authApi.status);
     void store.refresh();
@@ -65,7 +72,7 @@
     {#if signedIn}
       <Header
         {today}
-        onlogout={() => void authCall(authApi.logout)}
+        onlogout={logout}
         ondev={import.meta.env.DEV ? () => (showDev = !showDev) : undefined}
       />
     {/if}

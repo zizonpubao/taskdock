@@ -6,23 +6,44 @@ import { tasks as api } from "./api.svelte";
 import { toError } from "./errors";
 import type { GoogleError, NewTask, Task, TaskList } from "./types";
 
-/** 아직 서버에 저장되지 않은 새 할 일. error가 있으면 실패해서 목록에서 빠진 상태. */
-export type Draft = NewTask & { key: string; listId: string; error: GoogleError | null };
+/**
+ * 아직 서버에 저장되지 않은 새 할 일. error가 있으면 실패해서 목록에서 빠진 상태.
+ * seen은 보내기 전부터 있던 같은 내용의 할 일 id. 응답을 못 받았을 때, 같은 내용인데 여기 없는 항목이
+ * 서버에 있으면 그것이 이 추가의 결과다. 목록을 불러오기 전에 적은 것은 알 수 없어 null.
+ */
+export type Draft = NewTask & {
+  key: string;
+  listId: string;
+  error: GoogleError | null;
+  seen: string[] | null;
+};
 /** 체크 저장 실패 알림. completed는 저장하려던 값. */
 export type Notice = { title: string; completed: boolean; error: GoogleError };
 
 const LIST_KEY = "taskdock.listId"; // 웹뷰 저장소는 AppData의 앱 폴더 안에 있다.
 /** 체크한 뒤 다른 칸으로 옮기기까지 기다리는 시간. 잘못 눌렀을 때 바로 되돌릴 수 있게. */
 const HOLD_MS = 700;
+/** 저장이 끝나지 않은 추가. 앱이 꺼져도 적은 내용이 남게 한다. */
+const DRAFTS_KEY = "taskdock.drafts";
+/** 바뀐 것이 없어도 이만큼 지나면 목록 이름과 순서까지 전부 다시 받는다. */
+const FULL_MS = 30 * 60_000;
+/** 자동 새로고침이 이만큼 계속 실패하면 언제 기준인지 화면에 표시한다. */
+const STALE_MS = 5 * 60_000;
+
+const text = (s: string | null) => (s ?? "").replace(/\r\n?/g, "\n").trim();
+const sameContent = (a: NewTask, b: NewTask) =>
+  text(a.title) === text(b.title) && text(a.notes) === text(b.notes) && a.due === b.due;
 
 class TaskStore {
   lists = $state.raw<TaskList[]>([]);
   listId = $state("");
-  drafts = $state<Draft[]>([]);
+  drafts = $state.raw<Draft[]>([]);
   loading = $state(false);
   loaded = $state(false);
   loadError = $state.raw<GoogleError | null>(null);
   notice = $state.raw<Notice | null>(null);
+  /** 자동 새로고침이 한동안 실패했을 때, 마지막으로 성공한 시각. 평소에는 null. */
+  staleSince = $state<number | null>(null);
 
   #byList = $state.raw<Record<string, Task[]>>({});
   #want = $state<Record<string, boolean>>({});
@@ -31,7 +52,11 @@ class TaskStore {
   #saving = new Set<string>();
   #run = 0; // 불러오기 순번. 뒤늦게 온 응답을 버린다.
   #writes = 0; // 저장이 끝난 횟수. 불러오는 사이에 바뀌면 다시 불러온다.
-  #draftSeq = 0;
+  #syncedAt = 0;
+  #fullAt = 0;
+  fullLoads = 0; // 개발 도구 표시용
+  /** 목록별로, 마지막으로 전부 받았을 때 가장 늦은 수정 시각(서버 시계). 그 뒤에 바뀐 것만 물을 때 쓴다. */
+  #since: Record<string, string> = {};
 
   list = $derived(this.lists.find((l) => l.id === this.listId) ?? null);
   ready = $derived(this.#byList[this.listId] !== undefined);
@@ -57,17 +82,60 @@ class TaskStore {
     return this.#view.filter((t) => !t.completed && t.due && t.due <= today).length;
   }
 
-  /** 목록과 할 일을 모두 다시 불러온다. */
-  refresh = () =>
-    this.#load(async (run) => {
-      const lists = await api.lists();
-      if (run !== this.#run) return;
-      this.lists = lists;
-      const saved = this.listId || localStorage.getItem(LIST_KEY);
-      this.listId = (lists.find((l) => l.id === saved) ?? lists[0])?.id ?? "";
-      this.loaded = true;
-      await this.#loadTasks(run);
+  /** 로그인된 뒤 처음 한 번. */
+  start() {
+    if (!this.drafts.length) this.drafts = readDrafts();
+    return this.refresh();
+  }
+
+  /** 목록과 할 일을 모두 다시 불러온다. 실패하면 화면에 알린다. */
+  refresh = () => this.#load((run) => this.#loadAll(run));
+
+  /**
+   * 자동 새로고침. 바뀐 것이 있는지만 가볍게 묻고, 있을 때만 전부 다시 받는다.
+   * 진행 표시도 오류 알림도 띄우지 않는다. 실패하면 오류를 돌려준다.
+   */
+  async sync(): Promise<GoogleError | null> {
+    if (this.loading) return null;
+    return this.#load(async (run) => {
+      const changed = await this.#changed();
+      if (changed && run === this.#run) await this.#loadAll(run);
+    }, true);
+  }
+
+  async #changed(): Promise<boolean> {
+    const { listId } = this;
+    const since = this.#since[listId];
+    if (!this.ready || !since || Date.now() - this.#fullAt > FULL_MS) return true;
+    let recent: Task[];
+    try {
+      recent = await api.changes(listId, since);
+    } catch (e) {
+      // 보고 있던 목록이 폰에서 지워졌다면 목록부터 다시 받아야 한다.
+      const error = toError(e);
+      if (error.code === "api" && /^40[04]\b/.test(error.detail ?? "")) return true;
+      throw e;
+    }
+    // since와 같은 시각의 항목, 위젯에서 직접 바꾼 항목, 이미 지워진 항목도 함께 오므로 가진 것과 비교한다.
+    return recent.some((t) => {
+      const known = this.#find(listId, t.id);
+      return t.deleted ? known !== undefined : known?.updated !== t.updated;
     });
+  }
+
+  async #loadAll(run: number) {
+    const lists = await api.lists();
+    if (run !== this.#run) return;
+    this.lists = lists;
+    const saved = this.listId || localStorage.getItem(LIST_KEY);
+    this.listId = (lists.find((l) => l.id === saved) ?? lists[0])?.id ?? "";
+    this.loaded = true;
+    await this.#loadTasks(run);
+    if (run === this.#run) {
+      this.#fullAt = Date.now();
+      this.fullLoads++;
+    }
+  }
 
   select(listId: string) {
     if (listId === this.listId) return;
@@ -76,7 +144,12 @@ class TaskStore {
     void this.#load((run) => this.#loadTasks(run));
   }
 
-  /** 로그아웃: 계정의 내용을 화면과 메모리에서 지운다. */
+  /** 직접 로그아웃할 때: 저장되지 않은 추가까지 지운다. 로그인이 풀렸을 때는 다시 로그인하면 이어진다. */
+  forget() {
+    this.#setDrafts([]);
+  }
+
+  /** 로그아웃 상태: 계정의 내용을 화면과 메모리에서 지운다. */
   reset() {
     this.#run++;
     for (const t of this.#holdTimers.values()) clearTimeout(t);
@@ -85,20 +158,34 @@ class TaskStore {
     this.listId = "";
     this.drafts = [];
     this.loading = this.loaded = false;
-    this.loadError = this.notice = null;
+    this.loadError = this.notice = this.staleSince = null;
+    this.#syncedAt = this.#fullAt = 0;
+    this.#since = {};
     this.#byList = {};
     this.#want = {};
     this.#held = {};
   }
 
-  async #load(fn: (run: number) => Promise<void>) {
+  async #load(fn: (run: number) => Promise<void>, quiet = false): Promise<GoogleError | null> {
     const run = ++this.#run;
-    this.loading = true;
-    this.loadError = null;
+    if (!quiet) {
+      this.loading = true;
+      this.loadError = null;
+    }
     try {
       await fn(run);
+      if (run === this.#run) {
+        this.#syncedAt = Date.now();
+        this.loadError = this.staleSince = null;
+      }
+      return null;
     } catch (e) {
-      if (run === this.#run) this.loadError = toError(e);
+      const error = toError(e);
+      if (run === this.#run) {
+        if (!quiet) this.loadError = error;
+        if (this.#syncedAt && Date.now() - this.#syncedAt > STALE_MS) this.staleSince = this.#syncedAt;
+      }
+      return error;
     } finally {
       if (run === this.#run) this.loading = false;
     }
@@ -114,6 +201,12 @@ class TaskStore {
       // 불러오는 사이에 저장이 끝났다면 방금 받은 값은 저장 전 모습일 수 있다.
       if (writes !== this.#writes && tries < 2) continue;
       this.#byList = { ...this.#byList, [listId]: tasks };
+      this.#since[listId] = tasks.reduce((max, t) => (t.updated && t.updated > max ? t.updated : max), "");
+      // 응답을 못 받은 추가가 사실은 저장돼 있었으면 여기서 정리된다.
+      for (const d of this.drafts) {
+        const sent = d.listId === listId && this.#findSent(d, tasks);
+        if (sent) this.#settle(d.key, sent);
+      }
       return;
     }
   }
@@ -198,40 +291,85 @@ class TaskStore {
     if (!this.listId) return;
     const draft: Draft = {
       ...task,
-      key: `draft-${++this.#draftSeq}`,
+      key: crypto.randomUUID(),
       listId: this.listId,
       error: null,
+      seen: this.#sameIds(this.listId, task),
     };
-    this.drafts = [draft, ...this.drafts];
-    void this.#insert(draft);
+    this.#setDrafts([draft, ...this.drafts]);
+    void this.#insert(draft, false);
   }
 
   retry(draft: Draft) {
-    this.#setDraftError(draft.key, null);
-    void this.#insert(draft);
+    // 그사이 목록이 지워졌으면 지금 보고 있는 목록에 넣는다.
+    const gone = this.lists.length > 0 && !this.lists.some((l) => l.id === draft.listId);
+    const next: Draft = gone
+      ? { ...draft, error: null, listId: this.listId, seen: this.#sameIds(this.listId, draft) }
+      : { ...draft, error: null };
+    this.#setDrafts(this.drafts.map((d) => (d.key === draft.key ? next : d)));
+    void this.#insert(next, true);
   }
 
   discard(draft: Draft) {
-    this.drafts = this.drafts.filter((d) => d.key !== draft.key);
+    this.#setDrafts(this.drafts.filter((d) => d.key !== draft.key));
   }
 
-  #setDraftError(key: string, error: GoogleError | null) {
-    this.drafts = this.drafts.map((d) => (d.key === key ? { ...d, error } : d));
+  #setDrafts(drafts: Draft[]) {
+    this.drafts = drafts;
+    if (drafts.length) localStorage.setItem(DRAFTS_KEY, JSON.stringify(drafts));
+    else localStorage.removeItem(DRAFTS_KEY);
   }
 
-  async #insert({ key, listId, title, notes, due }: Draft) {
+  #sameIds(listId: string, task: NewTask): string[] | null {
+    return this.#byList[listId]?.filter((t) => sameContent(t, task)).map((t) => t.id) ?? null;
+  }
+
+  #findSent(draft: Draft, tasks: Task[]): Task | undefined {
+    const { seen } = draft;
+    return seen ? tasks.find((t) => sameContent(t, draft) && !seen.includes(t.id)) : undefined;
+  }
+
+  /** 저장이 확인된 추가를 뺀다. 같은 내용을 두 번 적었을 때 남은 쪽이 이 항목을 자기 것으로 보지 않게 한다. */
+  #settle(key: string, task: Task) {
+    if (!this.drafts.some((d) => d.key === key)) return;
+    this.#setDrafts(
+      this.drafts
+        .filter((d) => d.key !== key)
+        .map((d) =>
+          d.seen && sameContent(d, task) ? { ...d, seen: [...d.seen, task.id] } : d,
+        ),
+    );
+  }
+
+  /** again: 다시 시도. 앞선 요청이 응답만 못 받고 저장됐을 수 있으므로 서버를 먼저 확인한다. */
+  async #insert(draft: Draft, again: boolean) {
+    const { key, listId, title, notes, due } = draft;
     try {
-      const created = await api.add(listId, { title, notes, due });
+      const sent = again ? this.#findSent(draft, await api.list(listId)) : undefined;
+      const created = sent ?? (await api.add(listId, { title, notes, due }));
       this.#writes++;
       const tasks = this.#byList[listId];
       if (tasks) {
         const rest = tasks.filter((t) => t.id !== created.id);
         this.#byList = { ...this.#byList, [listId]: [created, ...rest] };
       }
-      this.drafts = this.drafts.filter((d) => d.key !== key);
+      this.#settle(key, created);
     } catch (e) {
-      this.#setDraftError(key, toError(e));
+      // 로그인이 풀려 화면에서 이미 치웠다면 저장해 둔 것을 건드리지 않는다.
+      if (!this.drafts.some((d) => d.key === key)) return;
+      const error = toError(e);
+      this.#setDrafts(this.drafts.map((d) => (d.key === key ? { ...d, error } : d)));
     }
+  }
+}
+
+/** 지난번에 저장하지 못한 추가. 보내는 중에 꺼졌으면 들어갔는지 알 수 없으므로 실패로 보여 준다. */
+function readDrafts(): Draft[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DRAFTS_KEY) ?? "[]") as Draft[];
+    return saved.map((d) => ({ ...d, error: d.error ?? { code: "interrupted", detail: null } }));
+  } catch {
+    return [];
   }
 }
 

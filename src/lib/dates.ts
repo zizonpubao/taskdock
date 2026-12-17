@@ -2,19 +2,20 @@
 import { ko } from "./strings";
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const format = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** 이 PC 시간대의 날짜. */
+export const dateString = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const parse = (s: string) => {
   const [y, m, d] = s.split("-").map(Number);
   return new Date(y, m - 1, d);
 };
 
 /** 이 PC의 오늘 날짜. */
-export const todayString = () => format(new Date());
+export const todayString = () => dateString(new Date());
 
 export function addDays(date: string, days: number): string {
   const d = parse(date);
   d.setDate(d.getDate() + days);
-  return format(d);
+  return dateString(d);
 }
 
 /** 목록에 보이는 마감일 문구: 어제·오늘·내일, 나머지는 날짜와 요일. 해가 다르면 연도도. */
