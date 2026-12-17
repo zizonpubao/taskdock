@@ -6,26 +6,26 @@ use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::MapWindowPoints;
 use windows::Win32::UI::WindowsAndMessaging::{
     GA_PARENT, GW_OWNER, GWL_STYLE, GWLP_HWNDPARENT, GetAncestor, GetWindow, GetWindowLongPtrW,
-    GetWindowRect, HWND_BOTTOM, HWND_TOP, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
-    SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SetParent, SetWindowLongPtrW, SetWindowPos,
-    WS_CHILD, WS_POPUP,
+    GetWindowRect, HWND_BOTTOM, HWND_TOP, HWND_TOPMOST, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+    SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SetParent, SetWindowLongPtrW,
+    SetWindowPos, WS_CHILD, WS_POPUP,
 };
 
 use super::PinMethod;
 use super::hook::{BOTTOM_MODE, PARENT_MODE};
 use super::shell::Desktop;
+use crate::placement::Rect;
 
 /// ② 방식 적용 전의 GWL_STYLE (해제할 때 되돌림).
 static SAVED_STYLE: AtomicIsize = AtomicIsize::new(0);
 
+/// z-order는 건드리지 않는다. owner만 바꾸면 다른 앱 창 위에 남으므로 부른 쪽에서 이어서 정한다.
 /// 성공하면 살아 있는지 지켜볼 창(owner 또는 parent)을 돌려준다. 없으면 0.
 pub fn apply(hwnd: HWND, method: PinMethod, desk: Option<&Desktop>) -> Result<isize, String> {
     match method {
         PinMethod::Owner => {
             let d = desk.ok_or("desktop windows not found")?;
             set_owner(hwnd, d.listview)?;
-            // owner만 바꾸면 z-order는 그대로라 다른 앱 창 위에 남는다. 바탕화면 바로 위로 내린다.
-            push_bottom(hwnd);
             Ok(d.listview.0 as isize)
         }
         PinMethod::Parent => {
@@ -35,7 +35,6 @@ pub fn apply(hwnd: HWND, method: PinMethod, desk: Option<&Desktop>) -> Result<is
         }
         PinMethod::Bottom => {
             BOTTOM_MODE.store(true, Ordering::SeqCst);
-            push_bottom(hwnd);
             Ok(0)
         }
     }
@@ -51,17 +50,38 @@ pub fn remove(hwnd: HWND, method: PinMethod) {
     }
 }
 
+/// 바탕화면 바로 위로 내린다 (항상 위 상태도 함께 풀린다).
 pub fn push_bottom(hwnd: HWND) {
+    set_order(hwnd, HWND_BOTTOM);
+}
+
+/// 다른 창들 위에 둔다. owner(바탕화면)는 그대로 둔다.
+pub fn push_top(hwnd: HWND) {
+    set_order(hwnd, HWND_TOPMOST);
+}
+
+fn set_order(hwnd: HWND, after: HWND) {
+    let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+    if let Err(e) = unsafe { SetWindowPos(hwnd, Some(after), 0, 0, 0, 0, flags) } {
+        eprintln!("[desktop] SetWindowPos(z-order): {e}");
+    }
+}
+
+/// 화면 좌표로 옮기고 크기를 맞춘다.
+pub fn move_to(hwnd: HWND, r: Rect) {
     unsafe {
-        let _ = SetWindowPos(
-            hwnd,
-            Some(HWND_BOTTOM),
-            0,
-            0,
-            0,
-            0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-        );
+        let mut pts = [POINT { x: r.x, y: r.y }];
+        if GetWindowLongPtrW(hwnd, GWL_STYLE) as u32 & WS_CHILD.0 != 0 {
+            // ② 방식: 자식 창의 위치는 부모 기준 좌표다.
+            MapWindowPoints(None, Some(GetAncestor(hwnd, GA_PARENT)), &mut pts);
+        }
+        // 배율이 다른 모니터로 가면 첫 번째 이동 중에 tao가 크기를 다시 맞추므로 한 번 더 확정한다.
+        for _ in 0..2 {
+            let flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+            if let Err(e) = SetWindowPos(hwnd, None, pts[0].x, pts[0].y, r.w, r.h, flags) {
+                eprintln!("[desktop] SetWindowPos(move): {e}");
+            }
+        }
     }
 }
 
@@ -112,7 +132,7 @@ fn set_parent(hwnd: HWND, parent: HWND) -> Result<(), String> {
             pts[0].y,
             0,
             0,
-            SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW,
+            SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED,
         );
         Ok(())
     }

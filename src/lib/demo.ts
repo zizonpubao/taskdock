@@ -110,6 +110,8 @@ export async function demoCall<T>(cmd: string, args: Record<string, unknown>): P
         t.updated = stamp();
         return structuredClone(t);
       }
+      case "widget_state":
+        return { visible: true, always_on_top: false, autostart: false };
       case "auth_verify":
         return { task_lists: lists.length };
       default:

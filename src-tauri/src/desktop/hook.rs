@@ -1,4 +1,4 @@
-//! 위젯 창 서브클래스: 스타일 강제, 맨 아래 z-order 유지, 탐색기 재시작 감지.
+//! 위젯 창 서브클래스: 스타일 강제, 맨 아래 z-order 유지, 탐색기 재시작·화면 구성 변경·끌어 옮기기 감지.
 //!
 //! 이 프로시저 안에서는 `super::STATE` 잠금을 잡지 않는다. 메인 스레드가 잠금을 쥔 채
 //! SetWindowPos 등을 부르면 같은 스레드에서 이 프로시저가 바로 불리기 때문이다.
@@ -11,8 +11,9 @@ use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
     GWL_EXSTYLE, GWL_STYLE, GetWindowLongPtrW, HWND_BOTTOM, RegisterWindowMessageW, STYLESTRUCT,
-    SWP_NOZORDER, SetWindowLongPtrW, WINDOWPOS, WM_STYLECHANGING, WM_WINDOWPOSCHANGING,
-    WS_CHILD, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
+    SWP_NOZORDER, SetWindowLongPtrW, WINDOWPOS, WM_DISPLAYCHANGE, WM_EXITSIZEMOVE,
+    WM_STYLECHANGING, WM_WINDOWPOSCHANGING, WS_CHILD, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
+    WS_EX_TOOLWINDOW, WS_POPUP,
 };
 use windows::core::w;
 
@@ -23,13 +24,24 @@ pub static PARENT_MODE: AtomicBool = AtomicBool::new(false);
 /// 입력 중: WS_EX_NOACTIVATE를 빼서 키보드 포커스(IME 포함)를 받을 수 있게 한다.
 pub static INPUT_MODE: AtomicBool = AtomicBool::new(false);
 
+/// 해상도·배율·모니터 구성이 바뀔 때마다 1씩 늘어난다.
+pub static DISPLAY_CHANGES: AtomicU32 = AtomicU32::new(0);
+
+type Callback = Box<dyn Fn() + Send + Sync>;
 static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
-static ON_SHELL_RESTART: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
+static ON_SHELL_RESTART: OnceLock<Callback> = OnceLock::new();
+static ON_DRAGGED: OnceLock<Callback> = OnceLock::new();
 
 const SUBCLASS_ID: usize = 0x7A5C;
 
-pub fn install(hwnd: HWND, on_shell_restart: impl Fn() + Send + Sync + 'static) {
+/// on_dragged는 사용자가 끌어 옮기고 놓았을 때만 불린다. 코드로 옮긴 것은 해당하지 않는다.
+pub fn install(
+    hwnd: HWND,
+    on_shell_restart: impl Fn() + Send + Sync + 'static,
+    on_dragged: impl Fn() + Send + Sync + 'static,
+) {
     let _ = ON_SHELL_RESTART.set(Box::new(on_shell_restart));
+    let _ = ON_DRAGGED.set(Box::new(on_dragged));
     unsafe {
         TASKBAR_CREATED.store(RegisterWindowMessageW(w!("TaskbarCreated")), Ordering::SeqCst);
         let _ = SetWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID, 0);
@@ -89,6 +101,14 @@ unsafe extern "system" fn subclass_proc(
                 ss.styleNew = desired_exstyle(ss.styleNew);
             } else if which == GWL_STYLE.0 {
                 ss.styleNew = desired_style(ss.styleNew);
+            }
+        }
+        WM_DISPLAYCHANGE => {
+            DISPLAY_CHANGES.fetch_add(1, Ordering::SeqCst);
+        }
+        WM_EXITSIZEMOVE => {
+            if let Some(cb) = ON_DRAGGED.get() {
+                cb();
             }
         }
         m if m != 0 && m == TASKBAR_CREATED.load(Ordering::SeqCst) => {

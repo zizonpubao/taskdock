@@ -1,7 +1,7 @@
 // Rust 명령 호출을 한곳에 모은다. 토큰은 Rust 밖으로 나오지 않는다.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { AuthStatus, NewTask, PinMethod, PinStatus, Task, TaskList } from "./types";
+import type { AuthStatus, NewTask, PinMethod, PinStatus, Task, TaskList, WidgetState } from "./types";
 
 /** 개발 빌드 전용 스위치 (개발 도구 칸에서 켠다). 배포 빌드에서는 쓰이지 않는다. */
 export const devFlags = $state({
@@ -65,8 +65,20 @@ export const desktop = {
   inputMode: (active: boolean) => call<void>("desktop_input_mode", { active }),
 };
 
+export const widget = {
+  state: () => call<WidgetState | null>("widget_state"),
+  setOnTop: (on: boolean) => call<void>("widget_set_on_top", { on }),
+  setAutostart: (on: boolean) => call<void>("widget_set_autostart", { on }),
+  hide: () => call<void>("widget_hide"),
+  /** height는 CSS 픽셀. done이면 이 크기를 기억한다. */
+  resize: (height: number, done: boolean) => call<void>("widget_resize", { height, done }),
+};
+
 /** Rust 이벤트 구독. 돌려준 함수를 부르면 해제된다. */
-export function on<T>(event: "auth-status" | "desktop-status" | "power", fn: (payload: T) => void) {
+export function on<T>(
+  event: "auth-status" | "desktop-status" | "power" | "widget-state",
+  fn: (payload: T) => void,
+) {
   if (import.meta.env.DEV && !("__TAURI_INTERNALS__" in window)) return () => {};
   const un = listen<T>(event, (e) => fn(e.payload));
   return () => void un.then((f) => f());

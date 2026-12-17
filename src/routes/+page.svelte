@@ -3,6 +3,7 @@
   import { auth as authApi, on } from "$lib/api.svelte";
   import { backdrop } from "$lib/backdrops.svelte";
   import Backdrop from "$lib/components/Backdrop.svelte";
+  import ResizeGrip from "$lib/components/ResizeGrip.svelte";
   import Header from "$lib/components/Header.svelte";
   import SignIn from "$lib/components/SignIn.svelte";
   import TaskPanel from "$lib/components/TaskPanel.svelte";
@@ -95,6 +96,7 @@
     />
   {/if}
 </main>
+<ResizeGrip />
 
 <style>
   :global(html),
