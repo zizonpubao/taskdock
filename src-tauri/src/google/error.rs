@@ -45,6 +45,21 @@ impl GoogleError {
         }
     }
 
+    /// 로그에 남길 글. 서버가 보낸 문장과 해석 오류에는 할 일 내용이 섞일 수 있어 빼고,
+    /// 우리가 붙인 설명과 OAuth 오류 코드(`invalid_grant` 등)만 남긴다.
+    pub fn log_text(&self) -> String {
+        match self {
+            Self::Network(m) | Self::Store(m) => format!("{}: {m}", self.code()),
+            Self::Api { status, message } => {
+                let oauth = !message.is_empty()
+                    && message.chars().all(|c| c.is_ascii_lowercase() || c == '_');
+                format!("api {status}{}", if oauth { format!(" {message}") } else { String::new() })
+            }
+            Self::Other(m) => format!("other: {}", m.split(':').next().unwrap_or_default()),
+            _ => self.code().into(),
+        }
+    }
+
     fn detail(&self) -> Option<String> {
         match self {
             Self::Network(m) | Self::Store(m) | Self::InvalidInput(m) | Self::Other(m) => {
@@ -80,11 +95,38 @@ impl From<reqwest::Error> for GoogleError {
     fn from(e: reqwest::Error) -> Self {
         // reqwest 오류 메시지에는 URL이 들어갈 수 있지만 토큰은 본문/헤더로만 보내므로 포함되지 않는다.
         if e.is_decode() {
-            Self::Other(format!("응답 해석 실패: {e}"))
+            Self::Other(format!("응답 해석 실패: {}", e.without_url()))
         } else {
-            Self::Network(e.without_url().to_string())
+            Self::Network(causes(&e.without_url()))
         }
     }
 }
 
+/// reqwest는 겉 메시지만으로는 이름 찾기 실패인지 시간 초과인지 알 수 없어 안쪽 원인까지 잇는다.
+fn causes(e: &dyn std::error::Error) -> String {
+    let mut text = e.to_string();
+    let mut next = e.source();
+    while let Some(inner) = next {
+        text = format!("{text} ← {inner}");
+        next = inner.source();
+    }
+    text
+}
+
 pub type Result<T> = std::result::Result<T, GoogleError>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn log_text_drops_anything_the_server_or_parser_said() {
+        let api = |status, message: &str| GoogleError::Api { status, message: message.into() }.log_text();
+        assert_eq!(api(400, "invalid_grant"), "api 400 invalid_grant");
+        assert_eq!(api(400, "Invalid value at 'title': 장보기"), "api 400");
+        assert_eq!(api(503, ""), "api 503");
+        let parse = GoogleError::Other("응답 해석 실패: invalid type: string \"장보기\"".into());
+        assert_eq!(parse.log_text(), "other: 응답 해석 실패");
+        assert_eq!(GoogleError::InvalidInput("title".into()).log_text(), "invalid_input");
+    }
+}

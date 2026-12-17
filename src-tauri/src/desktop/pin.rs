@@ -63,7 +63,7 @@ pub fn push_top(hwnd: HWND) {
 fn set_order(hwnd: HWND, after: HWND) {
     let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
     if let Err(e) = unsafe { SetWindowPos(hwnd, Some(after), 0, 0, 0, 0, flags) } {
-        eprintln!("[desktop] SetWindowPos(z-order): {e}");
+        log!("[desktop] SetWindowPos(z-order): {e}");
     }
 }
 
@@ -79,7 +79,7 @@ pub fn move_to(hwnd: HWND, r: Rect) {
         for _ in 0..2 {
             let flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
             if let Err(e) = SetWindowPos(hwnd, None, pts[0].x, pts[0].y, r.w, r.h, flags) {
-                eprintln!("[desktop] SetWindowPos(move): {e}");
+                log!("[desktop] SetWindowPos(move): {e}");
             }
         }
     }

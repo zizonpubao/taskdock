@@ -162,7 +162,7 @@
       >
         <span class="mark">{#if widget?.dock}<Icon name="check" size={12} />{/if}</span>
         {ko.widget.dock}
-        {#if widget?.dock && !widget.docked}<small>{ko.widget.dockWaiting}</small>{/if}
+        {#if widget?.dock && !widget.docked}<small>{widget.apart ? ko.widget.dockApart : ko.widget.dockWaiting}</small>{/if}
       </button>
       {#if widget?.autostart !== null}
         <button role="menuitemcheckbox" aria-checked={widget?.autostart ?? false} onclick={toggleAutostart}>

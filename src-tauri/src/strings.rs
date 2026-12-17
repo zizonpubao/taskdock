@@ -9,6 +9,7 @@ pub const TRAY_HIDE: &str = "위젯 숨기기";
 pub const TRAY_ON_TOP: &str = "항상 위에 표시";
 pub const TRAY_DOCK: &str = "캘린더 옆에 붙이기";
 pub const TRAY_AUTOSTART: &str = "Windows 시작 시 자동 실행";
+pub const TRAY_LOGS: &str = "로그 폴더 열기";
 pub const TRAY_QUIT: &str = "종료";
 
 /// 로그인 후 브라우저 탭에 보이는 안내.

@@ -1,7 +1,7 @@
 // Rust 명령 호출을 한곳에 모은다. 토큰은 Rust 밖으로 나오지 않는다.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { AuthStatus, NewTask, PinMethod, PinStatus, Task, TaskList, WidgetState } from "./types";
+import type { AuthStatus, NewTask, PinMethod, PinStatus, Task, TaskList, UiEvent, WidgetState } from "./types";
 
 /** 개발 빌드 전용 스위치 (개발 도구 칸에서 켠다). 배포 빌드에서는 쓰이지 않는다. */
 export const devFlags = $state({
@@ -74,6 +74,9 @@ export const widget = {
   /** height는 CSS 픽셀. done이면 이 크기를 기억한다. */
   resize: (height: number, done: boolean) => call<void>("widget_resize", { height, done }),
 };
+
+/** 로그 파일에 한 줄 남긴다. 남기지 못해도 화면에는 영향이 없다. */
+export const logUi = (event: UiEvent) => void call<void>("log_ui", { event }).catch(() => {});
 
 /** Rust 이벤트 구독. 돌려준 함수를 부르면 해제된다. */
 export function on<T>(

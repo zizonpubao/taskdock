@@ -2,7 +2,7 @@
 //
 // 서버에서 받은 값(#byList)은 응답으로만 바꾸고, 아직 저장 중인 변경은 그 위에 겹쳐 보여 준다(#want, drafts).
 // 그래서 실패하면 겹친 것만 걷어내면 되고, 저장 중에 새로고침이 끼어도 화면이 되돌아가 보이지 않는다.
-import { tasks as api } from "./api.svelte";
+import { logUi, tasks as api } from "./api.svelte";
 import { toError } from "./errors";
 import type { GoogleError, NewTask, Task, TaskList } from "./types";
 
@@ -134,6 +134,7 @@ class TaskStore {
     if (run === this.#run) {
       this.#fullAt = Date.now();
       this.fullLoads++;
+      logUi({ kind: "loaded" });
     }
   }
 
@@ -205,7 +206,10 @@ class TaskStore {
       // 응답을 못 받은 추가가 사실은 저장돼 있었으면 여기서 정리된다.
       for (const d of this.drafts) {
         const sent = d.listId === listId && this.#findSent(d, tasks);
-        if (sent) this.#settle(d.key, sent);
+        if (!sent) continue;
+        // 아직 보내는 중이면 응답보다 새로고침이 먼저 온 것뿐이다.
+        if (d.error) logUi({ kind: "add_found" });
+        this.#settle(d.key, sent);
       }
       return;
     }
@@ -346,6 +350,7 @@ class TaskStore {
     const { key, listId, title, notes, due } = draft;
     try {
       const sent = again ? this.#findSent(draft, await api.list(listId)) : undefined;
+      if (sent) logUi({ kind: "add_found" });
       const created = sent ?? (await api.add(listId, { title, notes, due }));
       this.#writes++;
       const tasks = this.#byList[listId];

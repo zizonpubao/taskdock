@@ -65,7 +65,7 @@ pub fn init(app: &AppHandle) {
 
 fn log_failure(what: &str, result: WIN32_ERROR) {
     if result != ERROR_SUCCESS {
-        eprintln!("[power] {what} 알림 등록 실패: {}", result.0);
+        log!("[power] {what} 알림 등록 실패: {}", result.0);
     }
 }
 
@@ -82,7 +82,7 @@ unsafe extern "system" fn on_power(
         None
     };
     if let (Some(event), Some(app)) = (classify(kind, display), APP.get()) {
-        eprintln!("[power] {event:?}");
+        log!("[power] {event:?}");
         let _ = app.emit(EVENT, event);
     }
     ERROR_SUCCESS.0

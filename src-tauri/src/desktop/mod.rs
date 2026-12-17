@@ -108,7 +108,7 @@ pub fn init(app: &AppHandle, window: &WebviewWindow, on_top: bool) -> Result<(),
 
     let on_shell_restart = || {
         // 탐색기가 막 다시 뜬 순간에는 바탕화면 창이 아직 없을 수 있다. 감시 루프도 계속 확인한다.
-        eprintln!("[desktop] TaskbarCreated: explorer restarted");
+        log!("[desktop] 탐색기가 다시 뜸");
         schedule_tick();
     };
     let on_dragged = || {
@@ -169,7 +169,7 @@ fn tick() {
 
     // ② 방식에서 탐색기가 죽으면 자식 창인 위젯도 함께 파괴된다. 그 뒤로는 할 일이 없다.
     if !unsafe { IsWindow(Some(st.hwnd())) }.as_bool() {
-        eprintln!("[desktop] widget window was destroyed (active={:?})", st.active);
+        log!("[desktop] 위젯 창이 파괴됨 (고정 방식 {:?})", st.active);
         *guard = None;
         return;
     }
@@ -177,8 +177,8 @@ fn tick() {
     let key = shell::find().map(|d| d.key());
     let target_gone = st.target != 0 && !unsafe { IsWindow(Some(HWND(st.target as _))) }.as_bool();
     if key != st.desk_key || target_gone {
-        eprintln!(
-            "[desktop] desktop changed (key {:?} -> {:?}, target_gone={target_gone}); re-pinning",
+        log!(
+            "[desktop] 바탕화면 창이 바뀜 ({:x?} → {:x?}, 붙은 창 사라짐: {target_gone}) → 다시 고정",
             st.desk_key, key
         );
         repin(st);
@@ -204,7 +204,7 @@ fn tick() {
 
     let Some(app) = APP.get() else { return };
     if settled {
-        eprintln!("[desktop] display changed");
+        log!("[desktop] 모니터 구성이 바뀜");
         crate::widget::restore_position(app);
     }
     crate::widget::check_dock(app);
@@ -253,8 +253,8 @@ fn repin(st: &mut State) {
     }
     hook::refresh_exstyle(hwnd);
     settle(st);
-    eprintln!(
-        "[desktop] layout={:?} active={:?} on_top={} failures={:?}",
+    log!(
+        "[desktop] 고정: 구조 {:?}, 방식 {:?}, 항상 위 {}, 실패 {:?}",
         st.layout, st.active, st.on_top, st.failures
     );
 }

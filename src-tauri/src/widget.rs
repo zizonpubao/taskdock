@@ -19,6 +19,8 @@ pub struct WidgetState {
     pub dock: bool,
     /// 지금 실제로 붙어 있는지. 캘린더가 없거나 옆에 자리가 없으면 켜져 있어도 false.
     pub docked: bool,
+    /// 켜 둔 채로 끌어서 떼어 놓은 상태.
+    pub apart: bool,
     /// None이면 이 빌드에서는 켤 수 없음 (개발 빌드는 개발 서버 없이 뜨지 않는다).
     pub autostart: Option<bool>,
 }
@@ -31,14 +33,14 @@ static DOCKED: AtomicBool = AtomicBool::new(false);
 pub fn init(app: &AppHandle, window: &WebviewWindow) {
     app.manage(Launcher(launcher(app)));
     if let Err(e) = desktop::init(app, window, settings::get(app).always_on_top) {
-        eprintln!("[desktop] init failed: {e}");
+        log!("[desktop] 준비 실패: {e}");
     }
-    if settings::get(app).dock_calendar {
+    if wants_dock(app) {
         desktop::calendar::refresh();
     }
     restore_position(app);
     if let Err(e) = tray::init(app) {
-        eprintln!("[tray] init failed: {e}");
+        log!("[tray] 준비 실패: {e}");
     }
     publish(app);
 
@@ -47,7 +49,7 @@ pub fn init(app: &AppHandle, window: &WebviewWindow) {
         && auto.is_enabled().unwrap_or(false)
         && let Err(e) = auto.enable()
     {
-        eprintln!("[autostart] 경로 갱신 실패: {e}");
+        log!("[autostart] 경로 갱신 실패: {e}");
     }
 }
 
@@ -61,7 +63,7 @@ fn launcher(app: &AppHandle) -> Option<AutoLaunch> {
         .set_app_path(exe.to_str()?)
         .set_windows_enable_mode(WindowsEnableMode::CurrentUser)
         .build()
-        .inspect_err(|e| eprintln!("[autostart] 준비 실패: {e}"))
+        .inspect_err(|e| log!("[autostart] 준비 실패: {e}"))
         .ok()
 }
 
@@ -72,6 +74,7 @@ pub fn state(app: &AppHandle) -> WidgetState {
         always_on_top: saved.always_on_top,
         dock: saved.dock_calendar,
         docked: DOCKED.load(Ordering::SeqCst),
+        apart: saved.dock_calendar && saved.apart,
         // 작업 관리자에서 끌 수도 있으므로 매번 읽는다.
         autostart: (app.state::<Launcher>().0.as_ref()).map(|a| a.is_enabled().unwrap_or(false)),
     }
@@ -87,27 +90,33 @@ pub fn publish(app: &AppHandle) -> WidgetState {
 
 /// 보이게 하고 잠깐 다른 창 위로 올린다. 바탕화면에 붙어 있으면 열린 창에 가려져 있기 쉽다.
 pub fn reveal(app: &AppHandle) {
+    if !desktop::is_visible() {
+        log!("[widget] 다시 보임");
+    }
     desktop::set_visible(true);
     desktop::peek();
     publish(app);
 }
 
 pub fn hide(app: &AppHandle) {
+    log!("[widget] 숨김");
     desktop::set_visible(false);
     publish(app);
 }
 
 pub fn set_on_top(app: &AppHandle, on: bool) {
+    log!("[widget] 항상 위: {on}");
     settings::update(app, |s| s.always_on_top = on);
     desktop::set_on_top(on);
     publish(app);
 }
 
 pub fn set_autostart(app: &AppHandle, on: bool) {
+    log!("[autostart] 자동 실행: {on}");
     if let Some(auto) = &app.state::<Launcher>().0
         && let Err(e) = if on { auto.enable() } else { auto.disable() }
     {
-        eprintln!("[autostart] 바꾸지 못함: {e}");
+        log!("[autostart] 바꾸지 못함: {e}");
     }
     publish(app);
 }
@@ -142,7 +151,7 @@ fn restore_saved(app: &AppHandle) {
     let saved = settings::get(app).placement;
     if let Some(rect) = placement::resolve(saved.as_ref(), &monitors(app)) {
         desktop::move_to(rect);
-        eprintln!("[widget] placed at {rect:?}");
+        log!("[widget] 저장된 자리에 놓음 {rect:?}");
     }
 }
 
@@ -157,21 +166,27 @@ fn remember_position(app: &AppHandle) {
 // ---- 캘린더 옆에 붙기 ----
 // 붙은 자리는 settings.placement에 저장하지 않는다. 그래서 붙이기를 끄면 원래 자리로 돌아간다.
 
+/// 캘린더가 있으면 붙어야 하는지. 켜져 있어도 사용자가 떼어 두었으면 아니다.
+fn wants_dock(app: &AppHandle) -> bool {
+    let saved = settings::get(app);
+    saved.dock_calendar && !saved.apart
+}
+
 fn dock_spot(app: &AppHandle) -> Option<Rect> {
-    if !settings::get(app).dock_calendar {
-        return None;
-    }
     placement::beside(desktop::calendar::rect()?, &monitors(app))
 }
 
 /// 캘린더 옆자리로 옮긴다. 붙을 수 없으면 아무것도 하지 않고 false. 캘린더가 움직일 때마다 불린다.
 pub fn follow(app: &AppHandle) -> bool {
+    if !wants_dock(app) {
+        return false;
+    }
     let Some(spot) = dock_spot(app) else { return false };
     if desktop::window_rect() != Some(spot) {
         desktop::move_to(spot);
     }
     if !DOCKED.swap(true, Ordering::SeqCst) {
-        eprintln!("[widget] docked at {spot:?}");
+        log!("[widget] 캘린더 옆에 붙음 {spot:?}");
         publish(app);
     }
     true
@@ -180,13 +195,13 @@ pub fn follow(app: &AppHandle) -> bool {
 /// 1초마다: 캘린더가 나타났으면 붙고, 없어졌으면 그 자리에 남고, 옆에 자리가 없으면 원래 자리로 돌아간다.
 /// 떨어지는 것은 여기서만 정한다. 캘린더가 잠깐 숨었다 나올 때 위젯이 튀지 않게.
 pub fn check_dock(app: &AppHandle) {
-    if desktop::is_busy() || !settings::get(app).dock_calendar {
+    if desktop::is_busy() || !wants_dock(app) {
         return;
     }
     desktop::calendar::refresh();
     if !follow(app) && DOCKED.swap(false, Ordering::SeqCst) {
         let gone = desktop::calendar::rect().is_none();
-        eprintln!("[widget] undocked (calendar gone: {gone})");
+        log!("[widget] 떨어짐: {}", if gone { "캘린더가 없어짐" } else { "옆에 자리가 없음" });
         if !gone {
             restore_saved(app); // 그대로 두면 옮겨 온 캘린더와 겹친다.
         }
@@ -195,7 +210,11 @@ pub fn check_dock(app: &AppHandle) {
 }
 
 pub fn set_dock(app: &AppHandle, on: bool) {
-    settings::update(app, |s| s.dock_calendar = on);
+    log!("[widget] 캘린더 옆에 붙이기: {on}");
+    settings::update(app, |s| {
+        s.dock_calendar = on;
+        s.apart = false;
+    });
     if on {
         desktop::calendar::refresh();
         follow(app);
@@ -208,18 +227,23 @@ pub fn set_dock(app: &AppHandle, on: bool) {
     publish(app);
 }
 
-/// 사용자가 위젯을 끌어다 놓았다. 붙어 있던 것을 멀리 놓으면 떼어 낸 것으로 보고 "붙이기"를 끈다.
+/// 사용자가 위젯을 끌어다 놓았다. 붙어 있던 것을 멀리 놓으면 떼어 두고, 떼어 둔 것을 캘린더 옆에 놓으면
+/// 다시 붙인다. "붙이기" 설정은 켜진 채로 둔다.
 pub fn dropped(app: &AppHandle) {
+    if rejoin(app) {
+        return;
+    }
     if DOCKED.load(Ordering::SeqCst)
         && let Some(rect) = desktop::window_rect()
     {
         let monitors = monitors(app);
         if let Some(spot) = dock_spot(app) {
-            if placement::still_beside(&rect, &spot, &monitors) {
+            if placement::near_spot(&rect, &spot, &monitors) {
                 follow(app);
                 return;
             }
-            settings::update(app, |s| s.dock_calendar = false);
+            log!("[widget] 끌어서 떼어 냄");
+            settings::update(app, |s| s.apart = true);
             desktop::calendar::stop();
         }
         DOCKED.store(false, Ordering::SeqCst);
@@ -231,6 +255,24 @@ pub fn dropped(app: &AppHandle) {
         publish(app);
     }
     remember_position(app);
+}
+
+/// 떼어 둔 위젯이 캘린더 옆자리 가까이에 놓였으면 붙인다.
+fn rejoin(app: &AppHandle) -> bool {
+    let saved = settings::get(app);
+    if !(saved.dock_calendar && saved.apart) {
+        return false;
+    }
+    desktop::calendar::refresh(); // 떼어 둔 동안은 캘린더를 지켜보지 않는다.
+    let near = desktop::window_rect()
+        .zip(dock_spot(app))
+        .is_some_and(|(rect, spot)| placement::near_spot(&rect, &spot, &monitors(app)));
+    if !near {
+        desktop::calendar::stop();
+        return false;
+    }
+    settings::update(app, |s| s.apart = false);
+    follow(app)
 }
 
 // ---- 명령 ----

@@ -19,7 +19,7 @@ const GRIP_H: f64 = 40.0;
 const INSET: f64 = 8.0;
 /// 캘린더 옆에 붙일 때 두 카드 사이의 거리.
 const DOCK_GAP: f64 = 8.0;
-/// 붙어 있던 자리에서 이만큼 안에 놓으면 떼어 내려던 것이 아니라고 본다.
+/// 붙는 자리에서 이만큼 안에 놓으면 붙는다. 붙어 있던 것을 살짝 건드렸을 때도, 떼어 둔 것을 되돌릴 때도 같다.
 const DOCK_SNAP: f64 = 48.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -165,8 +165,8 @@ pub fn beside(target: Rect, monitors: &[Monitor]) -> Option<Rect> {
     Some(Rect::new(card.x - inset, card.y - inset, card_w + 2 * inset, card_h + 2 * inset))
 }
 
-/// 끌어 놓은 자리가 붙어 있던 자리에서 거의 벗어나지 않았는지.
-pub fn still_beside(dropped: &Rect, spot: &Rect, monitors: &[Monitor]) -> bool {
+/// 끌어 놓은 자리가 붙는 자리 가까이인지. 높이는 떼어 둔 동안 다를 수 있어 왼쪽 위만 본다.
+pub fn near_spot(dropped: &Rect, spot: &Rect, monitors: &[Monitor]) -> bool {
     let snap = monitor_of(spot, monitors).map_or(0, |m| px(DOCK_SNAP, m.scale));
     (dropped.x - spot.x).abs() <= snap && (dropped.y - spot.y).abs() <= snap
 }
@@ -371,7 +371,7 @@ mod tests {
     fn small_nudges_stay_docked() {
         let m = [laptop()];
         let spot = beside(calendar(83, 48), &m).unwrap();
-        let moved = |dx, dy| still_beside(&Rect { x: spot.x + dx, y: spot.y + dy, ..spot }, &spot, &m);
+        let moved = |dx, dy| near_spot(&Rect { x: spot.x + dx, y: spot.y + dy, ..spot }, &spot, &m);
         assert!(moved(0, 0) && moved(60, -60));
         assert!(!moved(61, 0) && !moved(0, -61));
     }
