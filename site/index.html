@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TaskDock · 바탕화면 할 일 위젯 for Google Tasks</title>
+  <meta name="description" content="TaskDock은 Google Tasks의 할 일을 Windows 바탕화면에 붙여 두는 개인 프로젝트 위젯입니다.">
+  <link rel="icon" href="img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="./"><img src="img/logo.svg" alt="" width="32" height="32">TaskDock</a>
+      <nav aria-label="사이트">
+        <a href="./" aria-current="page">소개</a>
+        <a href="guide.html">설치 안내</a>
+        <a href="privacy.html">개인정보처리방침</a>
+        <a href="https://github.com/zizonpubao/taskdock">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <img class="logo" src="img/logo.svg" alt="TaskDock 로고" width="88" height="88">
+      <h1>TaskDock</h1>
+      <p class="lead">할 일 목록을 Windows 바탕화면에 붙여 두는 위젯 · for Google Tasks</p>
+      <p>폰에서 적은 Google Tasks 할 일이 PC 바탕화면 위에 그대로 보입니다.<br>
+        <kbd>Win</kbd> + <kbd>D</kbd>로 창을 다 내려도 위젯은 바탕화면에 남고, 체크·추가·수정은 그 자리에서 합니다.</p>
+      <div class="actions">
+        <a class="btn primary" href="guide.html">설치 안내</a>
+        <a class="btn" href="privacy.html">개인정보처리방침</a>
+      </div>
+    </section>
+
+    <div class="note warn">
+      <p><strong>TaskDock은 Google과 관계없는 개인 프로젝트입니다.</strong>
+        Google이 만들거나 보증하거나 후원하는 앱이 아니며, 공개된 Google Tasks API를 사용합니다.
+        Google Tasks는 Google LLC의 상표입니다.</p>
+    </div>
+
+    <figure>
+      <img src="img/widget.png" width="640" alt="TaskDock 위젯: 선착장 도트 그림 배경 위의 할 일 목록. 왼쪽은 할 일을 고치는 모습, 오른쪽은 배경과 설정 메뉴">
+      <figcaption>예시 데이터로 찍은 개발 빌드 화면입니다. 메뉴의 "개발 도구"는 배포 빌드에 나오지 않습니다.</figcaption>
+    </figure>
+
+    <h2>할 수 있는 것</h2>
+    <div class="cards">
+      <div class="card"><h3>바탕화면에 고정</h3><p>다른 창 위로 튀어나오지 않고, 바탕화면을 보면 늘 거기 있습니다.</p></div>
+      <div class="card"><h3>보기 · 추가 · 체크</h3><p>목록을 고르고, 할 일을 추가하고(마감일은 날짜), 완료를 체크합니다.</p></div>
+      <div class="card"><h3>고치기 · 지우기</h3><p>제목을 누르면 그 자리에서 수정. 지운 뒤 6초 동안 되돌릴 수 있습니다.</p></div>
+      <div class="card"><h3>자동 동기화</h3><p>폰에서 바꾼 내용이 2분 안팎에 저절로 반영됩니다.</p></div>
+      <div class="card"><h3>자리 기억 · 트레이</h3><p>놓아 둔 자리와 높이를 기억하고, Windows 시작 시 자동 실행할 수 있습니다.</p></div>
+      <div class="card"><h3>도트 배경</h3><p>그림 네 장과 "그림 없음" 중에서 고릅니다.</p></div>
+    </div>
+
+    <figure>
+      <img src="img/backdrops.png" width="760" alt="배경 네 가지: 숲 호수 선착장, 눈 덮인 산장, 노을 등대, 밤 도시 옥상">
+    </figure>
+
+    <h2>데이터는 어디에 있나요</h2>
+    <ul>
+      <li>TaskDock에는 <strong>서버가 없습니다.</strong> 앱은 여러분의 PC와 Google 사이에서만 통신합니다.</li>
+      <li>요청하는 권한은 할 일(Google Tasks) 하나뿐입니다. 메일·캘린더·드라이브 등 다른 데이터에는 접근하지 않습니다.</li>
+      <li>로그인 정보는 Windows 자격 증명 관리자에만 저장하고, 로그에는 할 일 내용과 토큰을 남기지 않습니다.</li>
+      <li>분석 도구·광고가 없고, 개발자는 여러분의 할 일을 받거나 볼 수 없습니다.</li>
+    </ul>
+    <p>자세한 내용은 <a href="privacy.html">개인정보처리방침</a>에 있습니다.</p>
+
+    <h2>지금 상태</h2>
+    <p>Windows 10·11용이며, 지금은 개발자와 지인이 시험 삼아 쓰고 있습니다.
+      아직 Google의 앱 확인(심사)을 받지 않아 로그인할 때 "확인되지 않은 앱" 경고가 나옵니다.
+      설치 파일과 경고를 넘기는 방법은 <a href="guide.html">설치 안내</a>에 있습니다.</p>
+    <p>소스 코드와 진행 상황은 <a href="https://github.com/zizonpubao/taskdock">GitHub 저장소</a>에 공개되어 있습니다.
+      문의와 버그 제보는 <a href="https://github.com/zizonpubao/taskdock/issues">GitHub Issues</a>로 받습니다.</p>
+
+    <hr class="split">
+
+    <section lang="en">
+      <h2>About TaskDock (English)</h2>
+      <p>TaskDock is a small Windows 10/11 desktop widget that pins your Google Tasks to the desktop.
+        You can view your task lists, add, complete, edit and delete tasks right from the desktop, and changes made on your phone sync back within a couple of minutes.</p>
+      <ul>
+        <li>It requests a single permission: <code>https://www.googleapis.com/auth/tasks</code>, used only to show and change your tasks inside the widget.</li>
+        <li>There is no TaskDock server. The app talks only to Google, directly from your PC. No analytics, no ads, no sharing with third parties.</li>
+        <li>The sign-in token is kept in Windows Credential Manager on your PC.</li>
+      </ul>
+      <p>TaskDock is an independent personal project and is not made, endorsed or sponsored by Google.
+        Google Tasks is a trademark of Google LLC.</p>
+      <p><a href="privacy.html#en">Privacy Policy (English)</a> · <a href="https://github.com/zizonpubao/taskdock">Source code on GitHub</a> · <a href="https://github.com/zizonpubao/taskdock/issues">Contact (GitHub Issues)</a></p>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>TaskDock · 개인 프로젝트 · Google과 관계없음</p>
+      <p><a href="privacy.html">개인정보처리방침 / Privacy Policy</a> · <a href="guide.html">설치 안내</a> · <a href="https://github.com/zizonpubao/taskdock">GitHub</a> · <a href="https://github.com/zizonpubao/taskdock/issues">문의</a></p>
+    </div>
+  </footer>
+</body>
+</html>

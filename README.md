@@ -14,13 +14,14 @@
 ![Svelte](https://img.shields.io/badge/Svelte-5-FF3E00?logo=svelte&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows-10%20%C2%B7%2011-0078D4)
-![Status](https://img.shields.io/badge/Status-개발%20중-F2A93B)
+![Status](https://img.shields.io/badge/Status-지인%20시험%20중-F2A93B)
+[![Site](https://img.shields.io/badge/Site-zizonpubao.github.io%2Ftaskdock-2F7A52)](https://zizonpubao.github.io/taskdock/)
 ![Built with Claude Code](https://img.shields.io/badge/Built%20with-Claude%20Code-D97757)
 
 </div>
 
-> 🚧 **개발 중입니다.** 바탕화면 고정, 로그인, 할 일 조회·추가·완료, 위젯 화면, 자동 동기화, 창 위치 기억·트레이·자동 실행, 캘린더 위젯 옆에 자동으로 붙기, 할 일 수정·삭제까지 끝났고, 직접 써 보며 다듬는 중(7단계)입니다.
-> 아직 설치 파일은 없습니다. 진행 상황은 아래 [로드맵](#-로드맵)에 있습니다.
+> 🚧 **지인 시험 중입니다.** 바탕화면 고정, 로그인, 할 일 조회·추가·완료, 위젯 화면, 자동 동기화, 창 위치 기억·트레이·자동 실행, 캘린더 위젯 옆에 자동으로 붙기, 할 일 수정·삭제까지 끝났고, 지인에게 설치 파일을 나눠 써 보는 중(8a단계)입니다.
+> Google 앱 심사 전이라 로그인할 때 "확인되지 않은 앱" 경고가 나옵니다. 설치 방법은 [설치 안내](https://zizonpubao.github.io/taskdock/guide.html), 진행 상황은 아래 [로드맵](#-로드맵)에 있습니다.
 
 <div align="center">
 
@@ -31,6 +32,7 @@
 </div>
 
 > ℹ️ TaskDock은 Google과 관계없는 개인 프로젝트이며, Google Tasks API를 사용합니다.
+> 🌐 [홈페이지](https://zizonpubao.github.io/taskdock/) · [개인정보처리방침 / Privacy Policy](https://zizonpubao.github.io/taskdock/privacy.html) · [설치 안내](https://zizonpubao.github.io/taskdock/guide.html)
 
 ---
 
@@ -92,6 +94,7 @@ flowchart LR
 | 7 | 창 · 트레이 | ✅ | 자리 · 높이 기억(모니터가 바뀌면 보이는 곳으로), 항상 위, 트레이 메뉴, Windows 시작 시 자동 실행, 중복 실행 방지 |
 | 8 | 캘린더 도킹 | ✅ | 캘린더 위젯 창 오른쪽에 자동으로 붙고 따라 움직임 (켜고 끄기). 캘린더가 없으면 일반 위젯처럼 동작 |
 | 9 | 할 일 수정 · 삭제 | ✅ | 제목을 누르면 그 자리에서 제목 · 메모 · 마감일 수정. 지운 뒤 6초 동안 되돌리기, 하위 할 일은 함께 삭제 |
+| 10 | 설치 파일 · 사이트 | 🔄 | 관리자 권한 없이 설치하는 NSIS 설치 파일, [홈페이지 · 개인정보처리방침 · 설치 안내](https://zizonpubao.github.io/taskdock/) (지인 시험 중) |
 
 ### ✏️ 고치고 지우기
 
@@ -184,7 +187,7 @@ sequenceDiagram
 | 토큰 저장 | Windows 자격 증명 관리자 | `keyring-core` + `windows-native-keyring-store` |
 | 데이터 | Google Tasks API v1 | 401이면 토큰 갱신 후 1회 재시도 |
 | 배경 그림 | pixelcore로 미리 그린 240×480 도트 PNG | 엔진은 앱에 넣지 않음 |
-| 배포 (예정) | NSIS 설치 파일 · Tauri 자동 업데이트 · 코드 서명 | |
+| 배포 | NSIS 설치 파일(현재 사용자 설치, WebView2 부트스트래퍼 포함) · 사이트는 GitHub Pages | 자동 업데이트 · 코드 서명은 8단계 |
 | 개발 도구 | Claude Code | 단계별 세션 · 브랜치 · PR로 진행 |
 
 ## 🏗 아키텍처
@@ -234,11 +237,14 @@ taskdock/
 │   │   ├── strings.rs        # Rust 쪽 문구 (트레이 메뉴 · 로그인 완료 페이지)
 │   │   └── lib.rs            # 앱 시작 · 명령 등록
 │   ├── build.rs              # .env의 OAuth 클라이언트 값을 빌드 때 포함
+│   ├── nsis/hooks.nsh        # 제거할 때 로그인 정보도 지우기 ("애플리케이션 데이터 삭제하기" 체크 시)
 │   └── tauri.conf.json
 ├── docs/
 │   ├── SETUP.md              # 개발 환경 · Google Cloud 설정
 │   ├── ROADMAP.md            # 단계별 진행 상황과 메모
 │   └── DECISIONS.md          # 결정 사항과 이유
+├── site/                     # 홈페이지 · 개인정보처리방침 · 설치 안내 (GitHub Pages)
+├── .github/workflows/pages.yml # main에 푸시되면 site/를 Pages에 배포
 └── .env.example              # GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET
 ```
 
@@ -260,7 +266,7 @@ npm run tauri dev
 npm run check                                          # Svelte · TS 타입 검사
 cargo clippy --manifest-path src-tauri/Cargo.toml      # Rust 린트
 cargo test --manifest-path src-tauri/Cargo.toml --lib  # 단위 테스트
-npm run tauri build                                    # 설치 파일 (NSIS)
+npm run tauri build                                    # 설치 파일 (NSIS) → src-tauri/target/release/bundle/nsis/
 ```
 
 > 💡 개발 중에는 환경 변수 `TASKDOCK_PIN=owner|parent|bottom`으로 바탕화면 고정 방식을 골라 비교할 수 있습니다.
@@ -281,7 +287,8 @@ npm run tauri build                                    # 설치 파일 (NSIS)
 | 6b. 캘린더 도킹 | 캘린더 위젯 오른쪽에 자동으로 붙기 (켜고 끄기) | ✅ |
 | 7. 직접 써 보기 | 로그 파일, 1~2주 사용, 불편 사항 정리 | 🔄 |
 | 7b. 할 일 수정 · 삭제 | 제목 · 메모 · 마감일 고치기, 지우기와 되돌리기 | ✅ |
-| 8. 배포 준비 | 설치 파일, 자동 업데이트, 코드 서명, Win10 테스트, OAuth 심사 | ⬜ |
+| 8a. 지인 배포 | OAuth 앱 프로덕션 전환, 홈페이지 · 개인정보처리방침, 친구용 설치 파일과 안내문 | 🔄 |
+| 8. 배포 준비 | 자동 업데이트, 코드 서명, Win10 테스트, OAuth 심사 | ⬜ |
 
 배포는 단계적으로 합니다: 본인 사용 → 지인(100명 이하, 심사 전) → 일반 공개(Google OAuth 심사 후).
 

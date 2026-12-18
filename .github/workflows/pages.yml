@@ -1,0 +1,51 @@
+# Publishes site/ (home page, privacy policy, install guide) to GitHub Pages:
+# https://zizonpubao.github.io/taskdock/
+# The OAuth consent screen links to /taskdock/ and /taskdock/privacy.html, so keep those paths.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "docs/img/logo.svg"
+      - "docs/img/widget.png"
+      - "docs/img/backdrops.png"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Only the public site goes out. Development docs in docs/ stay in the repo;
+      # the three screenshots/logo are copied from docs/img so there is one copy of each.
+      - name: Assemble site
+        run: |
+          mkdir -p _site/img
+          cp site/*.html site/*.css _site/
+          cp docs/img/logo.svg docs/img/widget.png docs/img/backdrops.png _site/img/
+          touch _site/.nojekyll
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
