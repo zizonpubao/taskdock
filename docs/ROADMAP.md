@@ -378,7 +378,7 @@
 
 ### 8a. 지인 배포
 
-**상태(2026-12-18): 사이트·설치 파일·안내문 준비, Pages 켬. PR 병합 뒤 두 주소가 열리는지 확인하고 Sandbox 설치 시험을 하면 ✅.** 8단계(일반 공개 준비) 중 지인에게 나눠 주는 데 필요한 것만 먼저 함.
+**상태(2026-12-18): 사이트·설치 파일·안내문 준비, Pages 켬, Sandbox 설치·제거 시험 통과. PR 병합 뒤 두 주소가 열리는지 확인하면 ✅.** 8단계(일반 공개 준비) 중 지인에게 나눠 주는 데 필요한 것만 먼저 함.
 
 #### 한 것 (2026-12-18)
 - OAuth 앱(사용자가 콘솔에서 직접): Testing → **In production**. Branding의 App domain에 홈페이지 `https://zizonpubao.github.io/taskdock/`, 개인정보처리방침 `https://zizonpubao.github.io/taskdock/privacy.html`, Authorized domain `zizonpubao.github.io` 등록. App logo는 올리지 않음(올리면 심사 필요). 심사는 제출하지 않음.
@@ -399,11 +399,15 @@
 | 릴리스 빌드·NSIS 번들 성공, 생성된 `installer.nsi`에 hooks·`currentUser`·`embedBootstrapper`·English/Korean 반영, 로그인 설정 포함 | ✅ |
 | Pages 켜기(`build_type=workflow`, 사용자 허락) | ✅ |
 | PR 병합 뒤 `https://zizonpubao.github.io/taskdock/`·`…/privacy.html`이 열림 | (병합 뒤 확인) |
-| Windows Sandbox에서 설치 → SmartScreen → 로그인 → 자동 실행 켬 → "애플리케이션 데이터 삭제하기" 체크하고 제거 → `check.cmd`로 폴더·자격 증명·자동 실행이 모두 지워졌는지 | (사용자가 Sandbox를 켠 뒤. 이 PC에는 매일 쓰는 위젯과 설치 폴더·identifier가 같아 설치하지 않음) |
+| Windows Sandbox(사용자 확인, 12-18): 설치 화면 한국어, 설치 → 로그인("확인되지 않은 앱" 넘김) → 할 일 보임 | ✅ |
+| Sandbox: "애플리케이션 데이터 삭제하기"를 체크하고 제거 → `check.cmd`로 설치 폴더·설정 폴더·로그·웹뷰 폴더·자격 증명 `com.taskdock.widget/google`이 모두 사라짐(자격 증명은 `hooks.nsh`가 지움) | ✅ |
+| Sandbox: 자동 실행 항목이 제거로 지워지는지 | (확인 못 함. 제거 전에 메뉴에서 꺼 둔 상태였음. Tauri 기본 제거 프로그램이 지우는 코드는 확인함) |
+| Sandbox: SmartScreen 경고 | (안 뜸. 연결 폴더의 파일에는 "인터넷에서 받음" 표시가 없어서. 친구 PC에서 처음 확인) |
 | Windows 10(WebView2 없음)에서 설치 | (시험 못 함. 친구 PC가 첫 시험) |
 
 #### 남은 한계 / 다음 단계에 넘길 것
 - **이 PC에 설치하면** 매일 쓰는 `%LOCALAPPDATA%\TaskDock\taskdock.exe`를 덮어씀(같은 폴더·같은 identifier). 설정·로그인은 그대로 이어지므로 나중에 설치본으로 옮겨도 되지만, 그때는 기존 exe를 트레이에서 종료한 뒤 설치.
+- 설정 폴더(`settings.json`)는 처음 끌어 옮기거나 설정을 바꿀 때 생김(설치 직후에는 없음. Sandbox에서 확인).
 - Sandbox에서 로그인해 시험할 때 위젯의 **로그아웃은 누르지 말 것**. 로그아웃은 Google에 토큰 취소를 보내는데, 같은 앱·같은 계정의 허가 전체가 취소되어 매일 쓰는 위젯도 로그아웃될 수 있음. 그냥 Sandbox를 닫으면 됨.
 - 코드 서명이 없어 SmartScreen 경고가 계속 나옴. 내려받은 사람이 많아지면 줄어들기도 하지만 확실한 해결은 서명(8단계).
 - 업데이트는 손으로. 새로 줄 때마다 `version`을 세 곳(tauri.conf.json·package.json·Cargo.toml)에서 올릴 것. 자동 업데이트(서명 키)는 8단계.
