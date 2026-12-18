@@ -15,9 +15,10 @@
 | 6b. 캘린더 도킹 | ✅ | CalendarView 창을 찾아 오른쪽에 자동으로 붙고, 움직이면 따라감 (켜고 끌 수 있게) | 캘린더를 옮기면 따라오고, 캘린더가 없으면 일반 모드 |
 | 7. 직접 써 보기 | 🔄 | 1~2주 사용, 로그 확인, 불편 사항 정리 | 개선 목록 작성 |
 | 7b. 할 일 수정·삭제 | ✅ | 위젯에서 제목·메모·마감일 고치기, 지우기와 되돌리기 | 위젯에서 고치고 지운 것이 폰에 반영되고, 폰에서 바꾼 것과 겹쳐도 어긋나지 않음 |
+| 8a. 지인 배포 | 🔄 | OAuth 앱 프로덕션 전환(심사 없이 100명 이하), 홈페이지·개인정보처리방침(GitHub Pages), 친구용 NSIS 설치 파일과 안내문 | 동의 화면의 두 주소가 실제로 열리고, 친구에게 줄 설치 파일과 안내문이 준비됨 |
 | 8. 배포 준비 | ⬜ | NSIS 설치 파일, 자동 업데이트(서명 키), 코드 서명, Win10 테스트, 개인정보처리방침, OAuth 심사 | 남의 PC에 설치해도 동작 |
 
-의존 관계: 1과 2는 서로 독립적이다(2는 `.env` 필요). 3은 2 다음, 4는 1·3 다음, 5·6은 4 다음, 6b는 1·6 다음, 7b는 3·4·5 다음(7과 나란히 진행).
+의존 관계: 1과 2는 서로 독립적이다(2는 `.env` 필요). 3은 2 다음, 4는 1·3 다음, 5·6은 4 다음, 6b는 1·6 다음, 7b는 3·4·5 다음(7과 나란히 진행), 8a는 7b 다음(8의 일부를 먼저 함).
 
 ## 단계별 메모
 
@@ -374,3 +375,39 @@
 - 배정된 할 일은 예시 데이터로만 시험함. 이 계정에는 배정된 할 일이 없어(서버가 `showAssigned`를 받아 주는 것과 0개인 것만 읽기로 확인) 실제로 고치고 지울 때 무엇이 되고 안 되는지는 모름. 완료 체크가 문서 쪽에 어떻게 보이는지도 문서에 없음. 8단계 전에 실제로 배정해 확인할 것.
 - 아직 저장하지 않은 편집 칸의 글은 메모리에만 있어 앱을 끄면 사라짐(추가 폼과 같음).
 - 하위 할 일 만들기와 순서 바꾸기는 여전히 없음.
+
+### 8a. 지인 배포
+
+**상태(2026-12-18): 사이트·설치 파일·안내문 준비, Pages 켬. PR 병합 뒤 두 주소가 열리는지 확인하고 Sandbox 설치 시험을 하면 ✅.** 8단계(일반 공개 준비) 중 지인에게 나눠 주는 데 필요한 것만 먼저 함.
+
+#### 한 것 (2026-12-18)
+- OAuth 앱(사용자가 콘솔에서 직접): Testing → **In production**. Branding의 App domain에 홈페이지 `https://zizonpubao.github.io/taskdock/`, 개인정보처리방침 `https://zizonpubao.github.io/taskdock/privacy.html`, Authorized domain `zizonpubao.github.io` 등록. App logo는 올리지 않음(올리면 심사 필요). 심사는 제출하지 않음.
+- 사이트: `site/`의 정적 HTML 세 장(`index.html` 소개 · `privacy.html` 개인정보처리방침 한/영 · `guide.html` 친구용 설치 안내)과 `style.css`. 외부 글꼴·스크립트·추적 없음. 그림(`logo.svg`, `widget.png`, `backdrops.png`, 모두 예시 데이터)은 `.github/workflows/pages.yml`이 배포할 때 `docs/img`에서 `img/`로 복사.
+- 배포: main에 `site/**`(또는 그림·워크플로)가 바뀌어 푸시되면 Actions가 Pages에 올림. 손으로 돌릴 때는 Actions 탭 → Pages → Run workflow.
+- 개인정보처리방침은 코드에서 확인한 것만 적음: 권한 `auth/tasks` 하나, 통신 대상(`accounts.google.com`·`oauth2.googleapis.com`·`tasks.googleapis.com`, 루프백 `127.0.0.1`), 저장 위치 표(자격 증명 관리자 / `%APPDATA%` 설정 / `%LOCALAPPDATA%` 웹뷰 저장소·로그 / HKCU Run), 제3자 제공·분석 없음, 권한 취소·삭제 방법, Limited Use 문구, 시행일 2026-12-18, 문의는 GitHub Issues.
+  - 맡긴 작업에는 "설정과 로그는 `%LOCALAPPDATA%`"라고 되어 있었지만 실제 설정 파일은 `%APPDATA%\com.taskdock.widget\settings.json`(Tauri `app_config_dir`)이라 그대로 적음.
+  - 웹뷰 localStorage의 `taskdock.drafts`·`taskdock.edits`(저장 못 한 추가·수정의 제목·메모·마감일)도 "PC에 남는 할 일 내용"으로 적음.
+- 설치 파일(`src-tauri/tauri.conf.json`): 번들 대상 `nsis` 하나, `installMode: currentUser`(관리자 권한 없이 `%LOCALAPPDATA%\TaskDock`), 언어 English·Korean(Windows 언어를 따름), WebView2 `embedBootstrapper`(silent), publisher·homepage·copyright.
+- 제거: Tauri 기본 제거 프로그램이 자동 실행 항목(HKCU Run `TaskDock`)은 항상, "애플리케이션 데이터 삭제하기"를 체크하면 `%APPDATA%\com.taskdock.widget`·`%LOCALAPPDATA%\com.taskdock.widget`(로그·웹뷰 포함)을 지움. 여기에 `src-tauri/nsis/hooks.nsh`(`NSIS_HOOK_POSTUNINSTALL`)로 같은 조건에서 자격 증명 `com.taskdock.widget/google`도 지움(`CredDeleteW`). 업데이트(`/UPDATE`)일 때는 아무것도 지우지 않음.
+- 친구용 설치 파일: `npm run tauri build`(`.env`가 원래 프로젝트 폴더에 있어 로그인 포함) → `src-tauri/target/release/bundle/nsis/TaskDock_0.1.0_x64-setup.exe`(3.73 MiB). 실행 파일에 프로젝트 경로·이메일 없음(Cargo 크레이트 경로뿐). 전달은 **파일을 직접**(사용자 선택, GitHub Release에는 올리지 않음). 사용자 PC의 `Downloads\TaskDock-0.1.0`에 설치 파일과 Sandbox 시험용 `TaskDock-test.wsb`·`check.cmd`(설치·제거 뒤 남은 것 확인)를 둠.
+- 친구용 안내문: 사이트의 `guide.html` — 브라우저 다운로드 경고, SmartScreen("추가 정보 → 실행"), "확인되지 않은 앱"("고급 → 이동"), 권한 체크, 쓰는 법, 문제가 생기면 트레이 "로그 폴더 열기"로 로그 두 개, 업데이트는 새 설치 파일(이미 설치됨 화면에서 "제거하지 않기"), 지우기.
+
+#### 시험 결과
+| 항목 | 결과 |
+|---|---|
+| 사이트 세 장을 로컬 서버(`/taskdock/` 경로)로 띄워 확인, 그림·링크 | ✅ |
+| 릴리스 빌드·NSIS 번들 성공, 생성된 `installer.nsi`에 hooks·`currentUser`·`embedBootstrapper`·English/Korean 반영, 로그인 설정 포함 | ✅ |
+| Pages 켜기(`build_type=workflow`, 사용자 허락) | ✅ |
+| PR 병합 뒤 `https://zizonpubao.github.io/taskdock/`·`…/privacy.html`이 열림 | (병합 뒤 확인) |
+| Windows Sandbox에서 설치 → SmartScreen → 로그인 → 자동 실행 켬 → "애플리케이션 데이터 삭제하기" 체크하고 제거 → `check.cmd`로 폴더·자격 증명·자동 실행이 모두 지워졌는지 | (사용자가 Sandbox를 켠 뒤. 이 PC에는 매일 쓰는 위젯과 설치 폴더·identifier가 같아 설치하지 않음) |
+| Windows 10(WebView2 없음)에서 설치 | (시험 못 함. 친구 PC가 첫 시험) |
+
+#### 남은 한계 / 다음 단계에 넘길 것
+- **이 PC에 설치하면** 매일 쓰는 `%LOCALAPPDATA%\TaskDock\taskdock.exe`를 덮어씀(같은 폴더·같은 identifier). 설정·로그인은 그대로 이어지므로 나중에 설치본으로 옮겨도 되지만, 그때는 기존 exe를 트레이에서 종료한 뒤 설치.
+- Sandbox에서 로그인해 시험할 때 위젯의 **로그아웃은 누르지 말 것**. 로그아웃은 Google에 토큰 취소를 보내는데, 같은 앱·같은 계정의 허가 전체가 취소되어 매일 쓰는 위젯도 로그아웃될 수 있음. 그냥 Sandbox를 닫으면 됨.
+- 코드 서명이 없어 SmartScreen 경고가 계속 나옴. 내려받은 사람이 많아지면 줄어들기도 하지만 확실한 해결은 서명(8단계).
+- 업데이트는 손으로. 새로 줄 때마다 `version`을 세 곳(tauri.conf.json·package.json·Cargo.toml)에서 올릴 것. 자동 업데이트(서명 키)는 8단계.
+- "설치하기 전에 제거하기"(새 버전 설치 때 기본 선택)를 고르면 자동 실행이 꺼짐. 앱이 자동 실행 상태를 레지스트리에서만 읽기 때문. 설정에 기억해 두고 켤 때 다시 등록하는 방법은 8단계에서 검토.
+- 동의 화면의 데이터 액세스에 Tasks 범위가 아직 등록되지 않았을 수 있음(0단계 메모). 심사(8단계) 전에 콘솔에서 확인.
+- 하루 API 한도(5단계 메모: 종일 켜 둔 사용자 60명쯤이 한계)는 지인 단계에서는 문제없지만 8단계 전에 콘솔에서 확인.
+- PR #12(identifier 확정, DECISIONS 한 줄)와 이 PR이 DECISIONS.md 끝에 각각 줄을 더해서, 나중에 병합하는 쪽에서 충돌이 날 수 있음. 두 줄 모두 남기면 됨.
