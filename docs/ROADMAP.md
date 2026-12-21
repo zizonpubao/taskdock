@@ -389,8 +389,12 @@
   - 웹뷰 localStorage의 `taskdock.drafts`·`taskdock.edits`(저장 못 한 추가·수정의 제목·메모·마감일)도 "PC에 남는 할 일 내용"으로 적음.
 - 설치 파일(`src-tauri/tauri.conf.json`): 번들 대상 `nsis` 하나, `installMode: currentUser`(관리자 권한 없이 `%LOCALAPPDATA%\TaskDock`), 언어 English·Korean(Windows 언어를 따름), WebView2 `embedBootstrapper`(silent), publisher·homepage·copyright.
 - 제거: Tauri 기본 제거 프로그램이 자동 실행 항목(HKCU Run `TaskDock`)은 항상, "애플리케이션 데이터 삭제하기"를 체크하면 `%APPDATA%\com.taskdock.widget`·`%LOCALAPPDATA%\com.taskdock.widget`(로그·웹뷰 포함)을 지움. 여기에 `src-tauri/nsis/hooks.nsh`(`NSIS_HOOK_POSTUNINSTALL`)로 같은 조건에서 자격 증명 `com.taskdock.widget/google`도 지움(`CredDeleteW`). 업데이트(`/UPDATE`)일 때는 아무것도 지우지 않음.
-- 친구용 설치 파일: `npm run tauri build`(`.env`가 원래 프로젝트 폴더에 있어 로그인 포함) → `src-tauri/target/release/bundle/nsis/TaskDock_0.1.0_x64-setup.exe`(3.73 MiB). 실행 파일에 프로젝트 경로·이메일 없음(Cargo 크레이트 경로뿐). 전달은 **파일을 직접**(사용자 선택, GitHub Release에는 올리지 않음). 사용자 PC의 `Downloads\TaskDock-0.1.0`에 설치 파일과 Sandbox 시험용 `TaskDock-test.wsb`·`check.cmd`(설치·제거 뒤 남은 것 확인)를 둠.
+- 친구용 설치 파일: `npm run tauri build`(`.env`가 원래 프로젝트 폴더에 있어 로그인 포함) → `src-tauri/target/release/bundle/nsis/TaskDock_0.1.0_x64-setup.exe`(3.73 MiB). 실행 파일에 프로젝트 경로·이메일 없음(Cargo 크레이트 경로뿐). 전달은 처음엔 파일을 직접 주기로 했다가, 2026-12-21에 **GitHub Release `v0.1.0`(prerelease)**로 공개함(아래 "릴리스" 참고). 사용자 PC의 `Downloads\TaskDock-0.1.0`에 설치 파일과 Sandbox 시험용 `TaskDock-test.wsb`·`check.cmd`(설치·제거 뒤 남은 것 확인)를 둠.
 - 친구용 안내문: 사이트의 `guide.html` — 브라우저 다운로드 경고, SmartScreen("추가 정보 → 실행"), "확인되지 않은 앱"("고급 → 이동"), 권한 체크, 쓰는 법, 문제가 생기면 트레이 "로그 폴더 열기"로 로그 두 개, 업데이트는 새 설치 파일(이미 설치됨 화면에서 "제거하지 않기"), 지우기.
+- 릴리스 (2026-12-21, 사용자 요청): https://github.com/zizonpubao/taskdock/releases/tag/v0.1.0 — **prerelease**(테스트 버전 표시). 태그 `v0.1.0`은 main `982e67e`(설치 파일을 만든 뒤 main에 들어간 건 문서뿐이라 코드가 같음). 자산은 Sandbox 시험을 통과한 바로 그 파일(SHA-256 `c9073a09cb85023f60b6bb97736c562fb0c10af335bfe1a2291dd9535e11dce3`, 설명에도 적음). 설명에 안내문·개인정보처리방침 링크, 경고 두 개 넘기는 법, "Windows 11에서만 시험"을 적음.
+  - 링크를 아는 누구나 받을 수 있으므로, 모르는 사람이 로그인해도 심사 전 100명 한도에 함께 셈.
+  - `/releases/latest`는 prerelease를 가리키지 않음(정식 릴리스가 없으면 404). 링크는 태그 주소나 `/releases`를 씀.
+  - 다음 지인용 버전도 같은 방식: `version`을 올려 빌드 → 새 태그로 prerelease. 8단계 자동 업데이트도 Releases를 씀.
 
 #### 시험 결과
 | 항목 | 결과 |
