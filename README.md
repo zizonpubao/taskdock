@@ -18,6 +18,8 @@
 [![Site](https://img.shields.io/badge/Site-zizonpubao.github.io%2Ftaskdock-2F7A52)](https://zizonpubao.github.io/taskdock/)
 ![Built with Claude Code](https://img.shields.io/badge/Built%20with-Claude%20Code-D97757)
 
+[![Windows용 내려받기](https://img.shields.io/badge/Windows용%20내려받기-v0.1.0%20테스트%20버전-1F6FEB?style=for-the-badge)](https://github.com/zizonpubao/taskdock/releases/download/v0.1.0/TaskDock_0.1.0_x64-setup.exe)
+
 </div>
 
 > 🚧 **지인 시험 중입니다.** 바탕화면 고정, 로그인, 할 일 조회·추가·완료, 위젯 화면, 자동 동기화, 창 위치 기억·트레이·자동 실행, 캘린더 위젯 옆에 자동으로 붙기, 할 일 수정·삭제까지 끝났고, 지인에게 설치 파일을 나눠 써 보는 중(8a단계)입니다.
@@ -35,6 +37,16 @@
 > 🌐 [홈페이지](https://zizonpubao.github.io/taskdock/) · [개인정보처리방침 / Privacy Policy](https://zizonpubao.github.io/taskdock/privacy.html) · [설치 안내](https://zizonpubao.github.io/taskdock/guide.html)
 
 ---
+
+## 📥 설치
+
+1. **[TaskDock_0.1.0_x64-setup.exe 내려받기](https://github.com/zizonpubao/taskdock/releases/download/v0.1.0/TaskDock_0.1.0_x64-setup.exe)** (3.7 MB, 관리자 권한 필요 없음)
+2. 파일을 실행합니다. "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**을 누릅니다. 코드 서명을 하지 않아서 나오는 경고입니다.
+3. 위젯에서 로그인합니다. "확인되지 않은 앱" 화면이 나오면 **고급 → TaskDock(으)로 이동**을 누릅니다. 아직 Google 심사 전이라 나오는 경고입니다.
+
+자세한 순서와 지우는 방법은 [설치 안내](https://zizonpubao.github.io/taskdock/guide.html)에, 모든 버전과 SHA-256 값은 [Releases](https://github.com/zizonpubao/taskdock/releases)에 있습니다.
+
+> 테스트 버전이며 Windows 11에서만 시험했습니다. 자동 업데이트가 없어서, 새 버전은 여기서 다시 받아 설치합니다.
 
 ## 📖 소개
 
